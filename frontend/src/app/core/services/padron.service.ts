@@ -390,8 +390,12 @@ export class PadronService {
       .pipe(map(({ data }) => data));
   }
 
-  crearBaja(datos: unknown): Observable<Baja> {
-    return this.http.post<{ data: Baja }>(`${this.base}/bajas`, datos).pipe(map(({ data }) => data));
+  solicitarValidacionBaja(datos: unknown): Observable<Baja> {
+    return this.http.post<{ data: Baja }>(`${this.base}/bajas/solicitudes`, datos).pipe(map(({ data }) => data));
+  }
+
+  validarSolicitudBaja(id: number): Observable<Baja> {
+    return this.http.post<{ data: Baja }>(`${this.base}/bajas/${id}/validar`, {}).pipe(map(({ data }) => data));
   }
 
   anularBaja(id: number, motivo: string): Observable<Baja> {

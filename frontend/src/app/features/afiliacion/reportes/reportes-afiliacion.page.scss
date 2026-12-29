@@ -72,7 +72,7 @@
 
 .document-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   padding-bottom: var(--space-3);
@@ -89,25 +89,19 @@
   }
 }
 
-// En la impresión estas medidas las pone afiliacion-impresion.ts.
 .salida-marca {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
-  padding-inline-end: var(--space-3);
-  border-inline-end: 1px solid var(--glass-border-soft);
 
   img {
-    display: block;
-    flex: none;
-    width: 150px;
-    height: auto;
+    width: auto;
+    max-width: 112px;
+    height: 34px;
+    object-fit: contain;
+    flex: 0 0 auto;
   }
-
-  > span { display: grid; gap: 2px; min-width: 0; line-height: 1.3; }
-  strong { font-size: var(--fs-caption); }
-  small { color: var(--text-secondary); font-size: .75rem; }
 }
 
 .institution,
@@ -177,22 +171,12 @@
   tbody tr:last-child td { border-bottom: 0; }
 }
 
-@container (max-width: 760px) {
-  .salida-marca {
-    flex: 1 0 100%;
-    padding-inline-end: 0;
-    border-inline-end: 0;
-  }
-}
-
 @container (max-width: 480px) {
   .busqueda { grid-template-columns: 1fr; }
   .busqueda ion-button { justify-self: start; }
   .reporte-acciones { justify-content: flex-start; }
 
   .document { padding: var(--space-3); }
-
-  .salida-marca { flex-wrap: wrap; }
 
   .document-head h2 {
     flex-basis: 100%;

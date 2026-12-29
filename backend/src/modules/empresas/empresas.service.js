@@ -243,8 +243,8 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
     set('fechaConstitucion', fechaOpcional(d.mpr_fecha_constitucion, 'La fecha de constitución'));
   }
   if (d.mpr_seprec !== undefined) {
-    set('seprec', textoValidado(d.mpr_seprec, existente?.seprec, /^[0-9]+\/[0-9]{4}$/,
-      'La matrícula SEPREC debe tener formato 57653/2026', true));
+    set('seprec', textoValidado(d.mpr_seprec, existente?.seprec, /^[0-9]+$/,
+      'La matrícula SEPREC debe contener sólo números', true));
   }
   if (d.mpr_fecha_emision_licencia !== undefined) {
     set('fechaEmisionLicencia', fechaOpcional(d.mpr_fecha_emision_licencia, 'La fecha de emisión de la licencia de funcionamiento'));

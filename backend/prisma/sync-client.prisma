@@ -501,6 +501,7 @@ model Persona {
   /// Celular, separado del fijo: es el que sirve para avisos y recordatorios.
   telefonoMovil  String? @map("per_telefono_movil")
   direccion      String? @map("per_direccion")
+  numeroDireccion String? @map("per_numero_direccion")
   /// Uno de los ocho grupos ABO/Rh; ver `GRUPOS_SANGUINEOS` en
   /// `modules/personas/personas.service.js`, que es quien lo valida.
   grupoSanguineo String? @map("per_grupo_sanguineo")

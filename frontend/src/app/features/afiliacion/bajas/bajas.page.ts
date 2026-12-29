@@ -1,4 +1,5 @@
 import { Component, HostListener, ElementRef, EventEmitter, Output, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, switchMap, timer } from 'rxjs';
 import { AlertController } from '@ionic/angular';
 import {
@@ -72,7 +73,15 @@ export class BajasPage implements OnInit, OnDestroy {
   /** Tipos de documento marcados como presentados, con su número si lo tiene. */
   presentados: Record<string, { marcado: boolean; numero: string }> = {};
 
-  constructor(private padron: PadronService, private toast: ToastService, private alertas: AlertController) {}
+  origenConsultaExterna = false;
+
+  constructor(
+    private padron: PadronService,
+    private toast: ToastService,
+    private alertas: AlertController,
+    private route: ActivatedRoute,
+    private router: Router,
+  ) {}
 
   ngOnInit(): void {
     this.padron.catalogoBajas().subscribe({
@@ -80,6 +89,11 @@ export class BajasPage implements OnInit, OnDestroy {
       error: () => this.toast.error('No se pudo cargar el catálogo de bajas'),
     });
     this.cargar();
+    const personaId = Number(this.route.snapshot.queryParamMap.get('personaId'));
+    this.origenConsultaExterna = this.route.snapshot.queryParamMap.get('origen') === 'consulta-externa';
+    if (this.origenConsultaExterna && Number.isSafeInteger(personaId) && personaId > 0) {
+      this.abrirDesvinculacionDesdeConsulta(personaId);
+    }
   }
 
   ngOnDestroy(): void {
@@ -130,14 +144,53 @@ export class BajasPage implements OnInit, OnDestroy {
     this.vista = 'detalle';
   }
 
+  estadoBaja(estado: string): string {
+    if (estado === 'PENDIENTE') return 'Pendiente de validación';
+    if (estado === 'ANULADA') return 'Rechazada / anulada';
+    return 'Registrada';
+  }
+
+  claseEstadoBaja(estado: string): string {
+    return estado === 'PENDIENTE' ? 'etiqueta-pendiente' : estado === 'ANULADA' ? 'etiqueta-anulada' : 'etiqueta-registrada';
+  }
+
   documentoRegistrado(baja: Baja, tipo: string): boolean {
     return baja.documentos.some(documento => documento.dcr_tipo_documento === tipo);
   }
 
   volver(): void {
     this.consultaPersona?.unsubscribe();
+    if (this.vista === 'nueva' && this.origenConsultaExterna) {
+      this.router.navigate(['/consulta-externa/consulta']);
+      return;
+    }
     this.vista = 'listado';
     this.seleccionada = null;
+  }
+
+  /** Abre el alta iniciada desde la consulta con el titular ya identificado. */
+  private abrirDesvinculacionDesdeConsulta(personaId: number): void {
+    this.vista = 'nueva';
+    this.causal = '';
+    this.causalDetalle = '';
+    this.fechaHechoGenerador = this.hoy();
+    this.fechaPresentacion = this.hoy();
+    this.mesesCotizados = null;
+    this.observacion = '';
+    this.presentados = {};
+    this.padron.obtenerPaciente(personaId).subscribe({
+      next: paciente => {
+        this.persona = { ...paciente, tiposBaja: paciente.rol ? [paciente.rol] : [] };
+        if (!paciente.rol) {
+          this.toast.advertencia('La persona no tiene una afiliación o vínculo vigente para registrar una baja.');
+          this.volver();
+        }
+      },
+      error: err => {
+        this.toast.error(err?.error?.error?.message ?? 'No se pudo cargar al titular desde Consulta Externa.');
+        this.volver();
+      },
+    });
   }
 
   // ── Bandeja de vencimientos ─────────────────────────────────────────
@@ -182,20 +235,6 @@ export class BajasPage implements OnInit, OnDestroy {
     return Math.min(Math.max(pagina, 1), ultimaPagina);
   }
 
-  /** Desde la bandeja se pasa al formulario con la causal ya elegida. */
-  darDeBajaPorEdad(v: VencimientoEdad): void {
-    this.nuevaBaja();
-    this.persona = {
-      id: v.beneficiarioPersonaId, nombreCompleto: v.beneficiario,
-      numeroDocumento: v.numeroDocumento,
-      tiposBaja: ['BENEFICIARIO'],
-    } as Paciente;
-    this.causal = 'LIMITE_EDAD';
-    this.fechaHechoGenerador = v.fechaLimite;
-    this.observacion = `Cumplió el límite de edad el ${v.fechaLimite}`;
-    this.alCambiarCausal();
-  }
-
   ampliacion: VencimientoEdad | null = null;
   institucion = 'INSTITUTO';
   tipoRespaldo = 'CERTIFICADO';
@@ -221,19 +260,6 @@ export class BajasPage implements OnInit, OnDestroy {
   }
 
   // ── Alta ────────────────────────────────────────────────────────────
-
-  nuevaBaja(): void {
-    this.vista = 'nueva';
-    this.persona = null;
-    this.reiniciarBusquedaPersona();
-    this.causal = '';
-    this.causalDetalle = '';
-    this.fechaHechoGenerador = this.hoy();
-    this.fechaPresentacion = this.hoy();
-    this.mesesCotizados = null;
-    this.observacion = '';
-    this.presentados = {};
-  }
 
   abrirBusquedaPersona(): void {
     if (!this.buscando && !this.busquedaPersonaRealizada) this.buscarPersona(this.terminoPersona);
@@ -340,7 +366,7 @@ export class BajasPage implements OnInit, OnDestroy {
       return;
     }
     this.guardando = true;
-    this.padron.crearBaja({
+    this.padron.solicitarValidacionBaja({
       personaId: this.persona!.id,
       causal: this.causal,
       causalDetalle: this.causalDetalle || null,
@@ -354,11 +380,37 @@ export class BajasPage implements OnInit, OnDestroy {
     }).subscribe({
       next: baja => {
         this.guardando = false;
-        this.derechosModificados.emit(); this.toast.exito(baja.beneficiariosArrastrados
-          ? `Baja registrada; ${baja.beneficiariosArrastrados} beneficiario(s) dados de baja con ella`
-          : 'Baja registrada');
+        this.toast.exito('Solicitud enviada a Vigencia de Derechos para su validación.');
         this.seleccionada = baja;
         this.vista = 'detalle';
+        this.cargar();
+      },
+      error: err => { this.guardando = false; this.toast.error(this.mensaje(err)); },
+    });
+  }
+
+  async validarSolicitud(b: Baja): Promise<void> {
+    if (this.guardando || b.baj_estado !== 'PENDIENTE') return;
+    const alerta = await this.alertas.create({
+      header: 'Validar desvinculación',
+      message: 'Al validar, se cerrará la afiliación en la fecha declarada y se actualizará la vigencia del grupo familiar. Confirma que los respaldos fueron revisados.',
+      buttons: [
+        { text: 'Revisar después', role: 'cancel' },
+        { text: 'Validar y aplicar', role: 'destructive', handler: () => this.confirmarValidacion(b) },
+      ],
+    });
+    await alerta.present();
+  }
+
+  private confirmarValidacion(b: Baja): void {
+    this.guardando = true;
+    this.padron.validarSolicitudBaja(b.baj_id).subscribe({
+      next: actualizada => {
+        this.guardando = false;
+        this.derechosModificados.emit();
+        this.seleccionada = actualizada;
+        this.vista = 'detalle';
+        this.toast.exito('Desvinculación validada y aplicada.');
         this.cargar();
       },
       error: err => { this.guardando = false; this.toast.error(this.mensaje(err)); },
@@ -368,14 +420,16 @@ export class BajasPage implements OnInit, OnDestroy {
   async anular(b: Baja): Promise<void> {
     if (this.guardando) return;
     const alerta = await this.alertas.create({
-      header: 'Anular baja',
-      message: b.baj_tipo === 'TITULAR'
+      header: b.baj_estado === 'PENDIENTE' ? 'Rechazar solicitud' : 'Anular baja',
+      message: b.baj_estado === 'PENDIENTE'
+        ? 'La solicitud se rechazará y no cambiará la afiliación ni los derechos vigentes.'
+        : b.baj_tipo === 'TITULAR'
         ? 'Se reabrirá la afiliación y los vínculos de los beneficiarios dados de baja con ella.'
         : 'Se reabrirá el vínculo del beneficiario.',
-      inputs: [{ name: 'motivo', type: 'textarea', placeholder: 'Motivo de la anulación', attributes: { 'aria-label': 'Motivo de la anulación' } }],
+      inputs: [{ name: 'motivo', type: 'textarea', placeholder: b.baj_estado === 'PENDIENTE' ? 'Motivo del rechazo' : 'Motivo de la anulación', attributes: { 'aria-label': b.baj_estado === 'PENDIENTE' ? 'Motivo del rechazo' : 'Motivo de la anulación' } }],
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
-        { text: 'Anular baja', role: 'destructive', handler: (datos: { motivo?: string }) => {
+        { text: b.baj_estado === 'PENDIENTE' ? 'Rechazar solicitud' : 'Anular baja', role: 'destructive', handler: (datos: { motivo?: string }) => {
           const motivo = datos.motivo?.trim();
           if (!motivo) { this.toast.advertencia('Escribe el motivo de la anulación'); return false; }
           this.confirmarAnulacion(b, motivo);
@@ -391,7 +445,8 @@ export class BajasPage implements OnInit, OnDestroy {
     this.padron.anularBaja(b.baj_id, motivo).subscribe({
       next: actualizada => {
         this.guardando = false;
-        this.derechosModificados.emit(); this.toast.exito('Baja anulada');
+        if (b.baj_estado !== 'PENDIENTE') this.derechosModificados.emit();
+        this.toast.exito(b.baj_estado === 'PENDIENTE' ? 'Solicitud rechazada.' : 'Baja anulada.');
         this.seleccionada = actualizada;
         this.cargar();
       },

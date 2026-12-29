@@ -16,9 +16,6 @@
         <ion-button fill="outline" (click)="verVencimientos()">
           <ion-icon slot="start" name="hourglass-outline"></ion-icon>Vencimientos por edad
         </ion-button>
-        <ion-button (click)="nuevaBaja()">
-          <ion-icon slot="start" name="person-remove-outline"></ion-icon>Nueva baja
-        </ion-button>
       </div>
     </div>
 
@@ -33,6 +30,7 @@
       </ion-select>
       <ion-select [(ngModel)]="filtroEstado" (ionChange)="filtrar()" aria-label="Estado de la baja" interface="popover" placeholder="Todo estado">
         <ion-select-option value="">Todo estado</ion-select-option>
+        <ion-select-option value="PENDIENTE">Pendientes de validación</ion-select-option>
         <ion-select-option value="REGISTRADA">Registradas</ion-select-option>
         <ion-select-option value="ANULADA">Anuladas</ion-select-option>
       </ion-select>
@@ -75,9 +73,10 @@
               <td class="fecha-baja">{{ b.baj_fecha_hecho_generador | date:'dd/MM/yyyy' }}</td>
               <td>{{ b.empresa?.razonSocial || '—' }}</td>
               <td>
-                <span class="etiqueta" [ngClass]="b.baj_estado === 'ANULADA' ? 'etiqueta-anulada' : 'etiqueta-registrada'">
-                  {{ b.baj_estado | titlecase }}
+                <span class="etiqueta" [ngClass]="claseEstadoBaja(b.baj_estado)">
+                  {{ estadoBaja(b.baj_estado) }}
                 </span>
+                <small *ngIf="b.baj_estado === 'PENDIENTE'">La afiliación sigue vigente hasta su validación.</small>
                 <small *ngIf="b.enCesantia">Cesantía hasta {{ b.baj_cesantia_hasta | date:'dd/MM/yyyy' }}</small>
                 <small *ngIf="b.plazo.fueraDePlazo" class="texto-atraso">Fuera de plazo ({{ b.plazo.diasDeAtraso }} días)</small>
                 <small *ngIf="b.beneficiariosArrastrados">Beneficiarios afectados: {{ b.beneficiariosArrastrados }}</small>
@@ -107,10 +106,14 @@
         <h1>{{ b.persona?.nombreCompleto || 'Detalle de la baja' }}</h1>
         <p>{{ b.causalEtiqueta }}<span *ngIf="b.baj_causal_detalle"> · {{ b.baj_causal_detalle }}</span></p>
       </div>
-      <span class="etiqueta" [ngClass]="b.baj_estado === 'ANULADA' ? 'etiqueta-anulada' : 'etiqueta-registrada'">
-        {{ b.baj_estado | titlecase }}
+      <span class="etiqueta" [ngClass]="claseEstadoBaja(b.baj_estado)">
+        {{ estadoBaja(b.baj_estado) }}
       </span>
     </header>
+
+    <p class="aviso aviso-atraso" *ngIf="b.baj_estado === 'PENDIENTE'">
+      La afiliación y la vigencia médica permanecen activas hasta que Afiliaciones valide los respaldos.
+    </p>
 
     <div class="baja-detalle-secciones">
       <section class="baja-panel" aria-labelledby="datos-baja">
@@ -164,6 +167,14 @@
       </section>
     </div>
 
+    <div class="baja-detalle-acciones" *ngIf="b.baj_estado==='PENDIENTE'">
+      <ion-button (click)="validarSolicitud(b)" [disabled]="guardando">
+        <ion-icon slot="start" name="shield-checkmark-outline"></ion-icon>{{ guardando ? 'Validando…' : 'Validar y aplicar baja' }}
+      </ion-button>
+      <ion-button fill="outline" color="danger" (click)="anular(b)" [disabled]="guardando">
+        <ion-icon slot="start" name="close-circle-outline"></ion-icon>Rechazar solicitud
+      </ion-button>
+    </div>
     <div class="baja-detalle-acciones" *ngIf="b.baj_estado==='REGISTRADA' && !b.baj_baja_origen_id">
       <ion-button fill="outline" color="danger" (click)="anular(b)" [disabled]="guardando">
         <ion-icon slot="start" name="arrow-undo-outline"></ion-icon>{{ guardando ? 'Anulando…' : 'Anular baja' }}
@@ -268,7 +279,6 @@
             <td class="vencimiento-operaciones" role="cell">
               <div class="vencimiento-botones">
                 <ion-button fill="outline" size="small" (click)="prorrogar(v)">Ampliación de prestación de servicios</ion-button>
-                <ion-button *ngIf="vencidos" fill="outline" size="small" color="danger" (click)="darDeBajaPorEdad(v)">Dar de baja</ion-button>
               </div>
             </td>
           </tr>
@@ -280,13 +290,13 @@
   <!-- NUEVA BAJA -->
   <div class="baja-detalle" *ngIf="vista==='nueva'">
     <ion-button class="baja-volver" fill="clear" (click)="volver()" [disabled]="guardando">
-      <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Bajas
+      <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>{{ origenConsultaExterna ? 'Volver a Consulta Externa' : 'Volver a Bajas' }}
     </ion-button>
     <header class="baja-cabecera">
       <span class="baja-icono"><ion-icon name="person-remove-outline" aria-hidden="true"></ion-icon></span>
       <div class="baja-identidad">
         <h1>Nueva baja</h1>
-        <p>Selecciona al titular o beneficiario para registrar su baja.</p>
+        <p>{{ origenConsultaExterna ? 'Registra la desvinculación laboral del titular atendido y adjunta los respaldos.' : 'Selecciona al titular o beneficiario para registrar su baja.' }}</p>
       </div>
     </header>
 
@@ -397,7 +407,7 @@
       <div class="baja-detalle-acciones" *ngIf="persona">
         <ion-button color="primary" (click)="registrar()" [disabled]="guardando || !formValido">
           <ion-icon slot="start" name="person-remove-outline" aria-hidden="true"></ion-icon>
-          {{ guardando ? 'Registrando…' : 'Registrar baja' }}
+          {{ guardando ? 'Enviando…' : 'Enviar a validación' }}
         </ion-button>
       </div>
     </div>

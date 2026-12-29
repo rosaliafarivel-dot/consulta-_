@@ -98,7 +98,7 @@ function texto(valor) {
  */
 const EN_MAYUSCULAS = new Set([
   'complemento', 'nombres', 'primerApellido', 'segundoApellido',
-  'nombreContacto', 'nacionalidad', 'direccion',
+  'nombreContacto', 'nacionalidad', 'direccion', 'numeroDireccion',
 ]);
 
 /**
@@ -150,6 +150,24 @@ function textoSinSimbolos(valor, etiqueta, admiteNumeros = false) {
   return limpio.toUpperCase();
 }
 
+function numeroDireccionNormalizado(valor) {
+  const limpio = texto(valor);
+  if (limpio === null) return null;
+  if (!/^[\p{L}\d\s./#-]+$/u.test(limpio)) {
+    throw new ApiError(400, 'texto_invalido', 'Número de domicilio solo admite letras, números, espacios, punto, barra, guion y #');
+  }
+  return limpio.toUpperCase();
+}
+
+function direccionNormalizada(valor) {
+  const limpio = texto(valor);
+  if (limpio === null) return null;
+  if (!/^[\p{L}\d\s.,/#º°()'-]+$/u.test(limpio)) {
+    throw new ApiError(400, 'texto_invalido', 'La dirección admite letras, números y signos comunes de domicilio (#, /, -, ., paréntesis y N°)');
+  }
+  return limpio.toUpperCase();
+}
+
 function datosDesde(d, parcial = false) {
   const data = {};
   const set = (campo, valor, porDefecto = null) => {
@@ -186,7 +204,8 @@ function datosDesde(d, parcial = false) {
   set('estadoCivil', d.estadoCivil);
   if (!parcial || d.telefono !== undefined) data.telefono = numeroContactoNormalizado(d.telefono, 'Teléfono');
   if (!parcial || d.telefonoMovil !== undefined) data.telefonoMovil = numeroContactoNormalizado(d.telefonoMovil, 'Teléfono móvil');
-  setSinSimbolos('direccion', 'Dirección', true);
+  if (!parcial || d.direccion !== undefined) data.direccion = direccionNormalizada(d.direccion);
+  if (!parcial || d.numeroDireccion !== undefined) data.numeroDireccion = numeroDireccionNormalizado(d.numeroDireccion);
   if (!parcial || d.correoContacto !== undefined) data.correoContacto = correoContactoNormalizado(d.correoContacto);
   setSinSimbolos('nombreContacto', 'Nombre de la persona de contacto');
   if (!parcial || d.numeroContacto !== undefined) data.numeroContacto = numeroContactoNormalizado(d.numeroContacto, 'Número de la persona de contacto');

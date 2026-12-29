@@ -139,7 +139,8 @@ function armar(
     grupoSanguineo: p.grupoSanguineo ?? null,
     empresa: empleador,
     numeroPatronal: afiliacion?.numeroPatronal ?? afiliacion?.empleador?.numeroPatronal ?? null,
-    direccion: p.direccion?.trim() || null,
+    direccion: [p.direccion?.trim(), p.numeroDireccion?.trim() ? `N.º ${p.numeroDireccion.trim()}` : null]
+      .filter(Boolean).join(' · ') || null,
     ...(p.correoContacto?.trim() ? { correo: p.correoContacto.trim() } : {}),
     telefonoReferencia: [c.telefonoEmergencia, p.telefonoMovil, p.telefono]
       .map(valor => valor?.trim() || '')

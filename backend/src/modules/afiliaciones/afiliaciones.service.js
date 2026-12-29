@@ -6,7 +6,11 @@ const { esClavePrimaria } = require('../../utils/conflicto-unico');
 const { normalizarRegional } = require('../../utils/regional-afiliacion');
 
 const CONDICIONES = ['TRABAJADOR', 'RENTISTA', 'DERECHOHABIENTE', 'OTROS', 'VOLUNTARIO', 'TRANSFERENCIA'];
-const MODALIDADES_CONTRATO = ['INDEFINIDO', 'LABORAL_EVENTUAL'];
+const MODALIDADES_CONTRATO = [
+  'INDEFINIDO', 'LABORAL_EVENTUAL', 'PLAZO_FIJO', 'OBRA_DETERMINADA',
+  'CONSULTOR_LINEA', 'CONSULTOR_PRODUCTO', 'SERVICIOS_PROFESIONALES',
+  'INTERINATO', 'PASANTIA', 'OTRO',
+];
 
 /** La única condición que pide explicar de qué se trata. */
 const CONDICION_CON_DETALLE = 'OTROS';

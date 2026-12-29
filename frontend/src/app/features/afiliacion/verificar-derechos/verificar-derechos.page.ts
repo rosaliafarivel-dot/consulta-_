@@ -11,6 +11,8 @@ import {
 import { TonoEstado } from '../../../shared/components/status-chip/status-chip.component';
 import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
 import { MINIMO_BUSQUEDA, beneficiarioConDerecho, pareceDocumento, tituloVeredicto } from './verificar-derechos.util';
+import { AuthService } from '../../../core/services/auth.service';
+import { matrizQr, tramosQr } from '../carnets/carnet.util';
 
 /** Persona ofrecida cuando la búsqueda da varias. `vigente` es null si el servidor no lo informa. */
 interface Candidato {
@@ -69,7 +71,7 @@ export class VerificarDerechosPage implements OnInit {
 
   private informeAutomaticoPendiente = false;
 
-  constructor(private padron: PadronService, private ruta: ActivatedRoute, private router: Router) {}
+  constructor(private padron: PadronService, private ruta: ActivatedRoute, private router: Router, private auth: AuthService) {}
 
   ngOnInit(): void {
     const params = this.ruta.snapshot.queryParamMap;
@@ -312,6 +314,21 @@ export class VerificarDerechosPage implements OnInit {
         const empresa = paciente.empleador?.razonSocial || '—';
         const rentistaEn = afiliacion?.condicion === 'RENTISTA' ? paciente.enteGestor || '—' : '—';
         const fechaInforme = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date());
+        const usuario = this.auth.obtenerUsuarioActual();
+        const usuarioEmisor = [usuario?.srs_nombre, usuario?.srs_apellido].filter(Boolean).join(' ') || '—';
+        const qrTexto = [
+          'CAJA DE SALUD DE CAMINOS Y R.A.',
+          'Documento: Informe de Vigencia de Derechos',
+          `Correlativo: ${folio}`,
+          `Asegurado: ${paciente.nombreCompleto}`,
+          `Matrícula: ${paciente.matricula || '—'}`,
+          `Usuario emisor: ${usuarioEmisor}`,
+          `Fecha: ${fechaInforme}`,
+        ].join('\n');
+        const matriz = matrizQr(qrTexto);
+        const ladoQr = matriz.length + 8;
+        const trazosQr = tramosQr(matriz).map(t => `M${t.col + 4} ${t.fila + 4}h${t.largo}v1h-${t.largo}z`).join('');
+        const qr = `<svg class="report-qr-code" viewBox="0 0 ${ladoQr} ${ladoQr}" shape-rendering="crispEdges" role="img" aria-label="Código QR del informe"><path fill="#fff" d="M0 0h${ladoQr}v${ladoQr}H0z"/><path fill="#000" d="${trazosQr}"/></svg>`;
         const tablaBeneficiarios = paciente.rol === 'TITULAR'
           ? `<h2 class="section-title">Datos de beneficiarios</h2><table class="grid beneficiaries"><thead><tr><th>Matrícula</th><th>Primer apellido</th><th>Segundo apellido</th><th>Nombres</th><th>Parentesco</th><th>Fecha nacimiento</th><th>Observación</th><th>Extinción</th><th>Estado</th></tr></thead><tbody>
             ${this.beneficiarios.length ? this.beneficiarios.map(b=>`<tr><td>${escapar(b.matricula)}</td><td>${escapar(b.primerApellido)}</td><td>${escapar(b.segundoApellido || '—')}</td><td>${escapar(b.nombres)}</td><td>${escapar(b.parentesco ? ETIQUETA_PARENTESCO[b.parentesco] || b.parentesco : '—')}</td><td>${escapar(fecha(b.fechaNacimiento))}</td><td>${escapar(b.observacionRelacion || '—')}</td><td>${escapar(fecha(b.fechaExtincion))}</td><td>${escapar(b.vencidoPorEdad ? 'Vencido por edad' : b.estadoRelacion === 'TERMINADA' ? 'BAJA' : b.estadoRelacion === 'VALIDADA' ? 'VIGENTE' : b.estadoRelacion)}</td></tr>`).join('') : '<tr><td colspan="9" class="empty">Sin beneficiarios registrados</td></tr>'}</tbody></table>`
@@ -334,7 +351,7 @@ export class VerificarDerechosPage implements OnInit {
           <div class="employer-row"><span>TRABAJADOR DE LA EMPRESA</span><strong>${escapar(empresa)}</strong><span>SALARIO MENSUAL</span><strong>Bs ${escapar(dinero)}</strong></div>
           ${tablaBeneficiarios}
           <div class="observation"><strong>Observación:</strong> ${escapar(afiliacion?.observacion || '—')}</div>
-          <div class="signature-report"><span>Firma y sello del responsable</span></div>
+          <footer class="report-footer"><div class="signature-report"><span>Firma y sello del responsable</span></div><div class="report-qr">${qr}<small>Usuario emisor: ${escapar(usuarioEmisor)}<br>Correlativo: ${escapar(folio)}</small></div></footer>
         </main>`;
         const estilos = `
           @page{size:A4 portrait;margin:12mm}
@@ -356,7 +373,7 @@ export class VerificarDerechosPage implements OnInit {
           .beneficiaries th{font-size:7px;background:#eee}.beneficiaries td{font-size:7px;padding:4px 2px;line-height:1.2}.beneficiaries .empty{font-size:9px}
           .beneficiaries th:nth-child(1){width:11%}.beneficiaries th:nth-child(2),.beneficiaries th:nth-child(3){width:12%}.beneficiaries th:nth-child(4){width:11%}.beneficiaries th:nth-child(5){width:10%}.beneficiaries th:nth-child(6){width:12%}.beneficiaries th:nth-child(7){width:12%}.beneficiaries th:nth-child(8),.beneficiaries th:nth-child(9){width:10%}
           .observation{margin-top:11px;border-top:1px solid #aaa;padding-top:6px;min-height:28px;font-size:9px}
-          .signature-report{width:34%;margin:38px 0 0 auto;padding-top:6px;border-top:1px solid #555;text-align:center;font-size:8px;text-transform:uppercase}
+          .report-footer{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:20px}.signature-report{width:34%;margin:38px auto 0;padding-top:6px;border-top:1px solid #555;text-align:center;font-size:8px;text-transform:uppercase}.report-qr{display:flex;align-items:flex-end;gap:5px;font-size:6px;line-height:1.25}.report-qr-code{width:27mm;height:27mm;shape-rendering:crispEdges}.report-qr small{max-width:42mm}
         `;
         imprimirDocumentoAfiliacion('Informe de vigencia de derechos · ' + folio, html, 'portrait', estilos, { encabezadoEnContenido: true, margen: '12mm' });
         this.emitiendoInforme = false;
