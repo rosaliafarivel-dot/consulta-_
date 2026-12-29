@@ -1,0 +1,18 @@
+<div class="mdt-cabeza"><div><h1>{{ rx ? 'Recepción de rayos X' : 'Recepción de laboratorio' }}</h1><p>Confirma los informes que ya llegaron a Medicina del Trabajo.</p></div></div>
+<app-mdt-pestanas [opciones]="[['pendientes', 'Por recibir'], ['recibidos', 'Recibidos']]" [activa]="$any(filtros['estado'])" (activaChange)="cambiar($event)"></app-mdt-pestanas>
+<form class="mdt-filtros" (ngSubmit)="irA(1)"><label class="crece">Paciente<input name="q" type="search" [(ngModel)]="filtros['q']" placeholder="Nombre, matrícula o recibo"></label>
+  <label>Desde<input name="desde" type="date" [(ngModel)]="filtros['desde']"></label><label>Hasta<input name="hasta" type="date" [(ngModel)]="filtros['hasta']"></label>
+  <div class="mdt-acciones"><button type="submit" class="mdt-boton">Buscar</button><button type="button" class="mdt-boton" (click)="limpiar()">Limpiar</button></div></form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!lista.filas.length" icono="mail-open-outline" titulo="No hay informes en esta lista"></app-empty-state>
+  <div class="mdt-tabla" *ngIf="lista.filas.length"><table>
+    <thead><tr><th>Paciente</th><th>Examen</th><th>Estudio</th><th>Estado</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let x of lista.filas"><ng-container *ngIf="{ i: x.informes[clase] } as v"><td>{{ x.nombre }}<small>{{ x.empresa }}</small></td><td>{{ x.tipo_texto }}</td><td class="fecha">{{ (v.i?.fecha_estudio | date:'dd/MM/yyyy') || '—' }}</td>
+      <td><span class="mdt-marca" [class.info]="v.i && !v.i.recibido" [class.aviso]="!v.i">{{ !v.i ? 'Sin informe detallado' : v.i.recibido ? (v.i.sin_informe ? 'Recibido sin detalle' : 'Recibido') : 'Enviado' }}</span><small *ngIf="v.i?.recibido">{{ v.i?.recibido_por }}, {{ v.i?.recibido_en | date:'dd/MM/yyyy HH:mm' }}</small></td>
+      <td class="mdt-acciones"><button type="button" class="mdt-boton chico" *ngIf="v.i && !v.i.sin_informe" (click)="imprimir(x.id, clase)">Imprimir</button><button type="button" class="mdt-boton chico" *ngIf="!rx && x.informes.HEMO" (click)="imprimir(x.id, 'HEMO')">Hemograma</button>
+        <button type="button" class="mdt-boton chico principal" *ngIf="!v.i?.recibido" [disabled]="guardando" (click)="recibir(x)">Recibir</button></td></ng-container></tr></tbody>
+  </table></div>
+  <app-mdt-paginas [lista]="lista" (ir)="irA($event)"></app-mdt-paginas>
+</ng-container>

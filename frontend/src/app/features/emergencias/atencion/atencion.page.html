@@ -87,12 +87,11 @@
           <section class="seccion-clinica" aria-labelledby="egreso-atencion">
             <h3 id="egreso-atencion">Diagnóstico y egreso</h3>
             <div class="campos-atencion campos-egreso">
-              <ion-select label="Diagnóstico CIE-10" labelPlacement="stacked" [(ngModel)]="form.diagnosticoId"
-                          placeholder="Seleccionar diagnóstico" interface="action-sheet">
-                <ion-select-option *ngFor="let d of diagnosticos" [value]="d.dgn_id">
-                  {{ d.dgn_codigo_cie10 }} — {{ d.dgn_nombre }}
-                </ion-select-option>
-              </ion-select>
+              <div class="campo-buscable">
+                <span aria-hidden="true">Diagnóstico CIE-10</span>
+                <app-select-buscable [(ngModel)]="form.diagnosticoId" [opciones]="diagnosticosOpc" [porPalabras]="true" [mostrarEtiquetasCompletas]="true"
+                  placeholder="Seleccionar diagnóstico" placeholderBusqueda="Código o nombre del diagnóstico" ariaLabel="Diagnóstico CIE-10"></app-select-buscable>
+              </div>
               <ion-select label="Destino / Egreso *" labelPlacement="stacked" [(ngModel)]="form.estadoEgreso"
                           placeholder="Seleccionar destino" interface="action-sheet" aria-required="true">
                 <ion-select-option *ngFor="let e of estadosEgreso" [value]="e.valor">{{ e.etiqueta }}</ion-select-option>

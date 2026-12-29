@@ -1,0 +1,20 @@
+<div class="mdt-cabeza"><div><h1>Panel principal</h1><p>Citas del {{ ctx.hoy | date:'dd/MM/yyyy' }}</p></div>
+  <a class="mdt-boton principal" *ngIf="ctx.permisos.programar" routerLink="/medicina-trabajo/preocupacional/nuevo">Nuevo preocupacional</a></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error && datos as d">
+  <div class="mdt-kpis">
+    <app-stat-card etiqueta="Citas de hoy" [valor]="d.resumen.hoy" icono="calendar-outline"></app-stat-card>
+    <app-stat-card etiqueta="Fichas libres hoy" [valor]="d.resumen.libres_hoy" icono="ticket-outline"></app-stat-card>
+    <app-stat-card etiqueta="Citas próximas" [valor]="d.resumen.proximas" icono="time-outline"></app-stat-card>
+    <app-stat-card etiqueta="Registrados este mes" [valor]="d.resumen.registrados_mes" icono="clipboard-outline"></app-stat-card>
+    <app-stat-card etiqueta="Con ficha, por atender" [valor]="d.resumen.en_consulta" icono="people-outline"></app-stat-card>
+    <app-stat-card etiqueta="Atendidos hoy" [valor]="d.resumen.atendidos" icono="checkmark-circle-outline" tono="success"></app-stat-card>
+  </div>
+  <app-empty-state *ngIf="!d.citas.length" icono="calendar-outline" titulo="No hay citas programadas para hoy"></app-empty-state>
+  <div class="mdt-tabla" *ngIf="d.citas.length"><table>
+    <thead><tr><th class="num">Ficha</th><th>Hora</th><th>Paciente</th><th>Examen</th><th>Empresa</th></tr></thead>
+    <tbody><tr *ngFor="let x of d.citas"><td class="num">{{ x.ficha }}</td><td class="fecha">{{ x.hora }}</td>
+      <td><a [routerLink]="enlace(x)">{{ x.nombre }}</a></td><td>{{ x.tipo_texto }}</td><td>{{ x.empresa }}</td></tr></tbody>
+  </table></div>
+</ng-container>

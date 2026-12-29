@@ -3,7 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { combineLatest, forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
-import { Diagnostico } from '../../../core/models/clinico.model';
+import { Diagnostico, opcionesDiagnostico } from '../../../core/models/clinico.model';
 import { Especialidad, Consultorio } from '../../../core/models/medico.model';
 import { Paciente } from '../../../core/models/persona.model';
 import { Reserva } from '../../../core/models/reserva.model';
@@ -49,6 +49,7 @@ interface PacienteAtendido {
 })
 export class PrescripcionPage implements OnInit {
   diagnosticos: Diagnostico[] = [];
+  diagnosticosOpc: ReturnType<typeof opcionesDiagnostico> = [];
   medicamentos: Medicamento[] = [];
   cargando = true;
   emitiendo = false;
@@ -124,6 +125,7 @@ export class PrescripcionPage implements OnInit {
       this.clinicoService.listarMedicamentos()
     ]).subscribe(([diagnosticos, medicamentos]) => {
       this.diagnosticos = diagnosticos;
+      this.diagnosticosOpc = opcionesDiagnostico(diagnosticos);
       this.medicamentos = medicamentos;
       this.cargando = false;
     });

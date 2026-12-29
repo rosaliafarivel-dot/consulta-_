@@ -1,0 +1,15 @@
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error && x as d">
+  <div class="mdt-cabeza"><div><h1>{{ titulo }}</h1><p>{{ d.paciente.nombre }}, {{ d.paciente.edad }} años, {{ d.paciente.sexo === 'F' ? 'femenino' : 'masculino' }}. {{ d.paciente.tipo_texto }}, {{ d.paciente.empresa }}.</p></div>
+    <div class="mdt-acciones"><a class="mdt-boton" [routerLink]="base">Volver</a><button type="button" class="mdt-boton" *ngIf="d.informe.id" (click)="imprimir()">Imprimir</button></div></div>
+  <p class="mdt-aviso" *ngIf="d.informe.recibido">Medicina del Trabajo ya recibió este informe y no se puede modificar.</p>
+  <p class="mdt-aviso" *ngIf="d.paciente.posible_embarazo && clase === 'RX'"><b>Posible embarazo.</b> No corresponde realizar la placa de tórax.</p>
+  <form (ngSubmit)="enviar()"><fieldset class="mdt-limpio" [disabled]="d.informe.recibido">
+    <section class="mdt-tarjeta"><div class="mdt-campos"><label>Fecha del estudio *<input type="date" name="fecha" [max]="ctx.hoy" [(ngModel)]="d.informe.fecha_estudio" required></label>
+      <label *ngIf="clase !== 'RX'">Código<input class="mayus" name="codigo" [(ngModel)]="d.informe.codigo" maxlength="50"></label>
+      <label *ngIf="clase === 'RX'">Médico radiólogo<select name="radiologo" [(ngModel)]="d.informe.datos['radiologo_id']"><option [ngValue]="null">Sin elegir</option><option *ngFor="let m of d.radiologos" [ngValue]="m.id">{{ m.nombre }}</option></select>
+        <span class="mdt-nota" *ngIf="!d.radiologos.length">Un administrador debe marcar a los radiólogos en Médicos.</span></label></div></section>
+    <app-mdt-campos [secciones]="d.secciones" [datos]="d.informe.datos"></app-mdt-campos>
+    <button type="submit" class="mdt-boton principal" *ngIf="!d.informe.recibido" [disabled]="guardando">Guardar informe</button></fieldset></form>
+</ng-container>

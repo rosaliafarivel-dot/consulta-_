@@ -1,0 +1,18 @@
+<div class="mdt-cabeza"><div><h1>Registro administrativo</h1><p>Vistos buenos y documentos elaborados que no pasaron por consulta.</p></div></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <section class="mdt-tarjeta" *ngIf="pendientes.length"><h2>Pacientes derivados por registrar</h2><div class="mdt-tabla"><table><thead><tr><th>Fecha</th><th>Paciente</th><th>Médico</th><th>Observación</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let t of pendientes"><td class="fecha">{{ t.fecha | date:'dd/MM/yyyy' }}</td><td>{{ t.paciente.nombre }}<small>{{ t.paciente.tipo_texto }}</small></td><td>{{ t.medico }}</td><td>{{ t.observacion }}</td><td><button type="button" class="mdt-boton chico" (click)="elegir(t)">Registrar</button></td></tr></tbody></table></div></section>
+  <form class="mdt-tarjeta" (ngSubmit)="enviar()"><h2>{{ derivado ? 'Registrar a ' + derivado.paciente.nombre : 'Nuevo registro' }}</h2><div class="mdt-campos">
+    <label *ngIf="!derivado">Médico *<select name="medico" [(ngModel)]="f.medico_id" required><option [ngValue]="null" disabled>Elegir</option><option *ngFor="let m of medicos" [ngValue]="m.id">{{ m.nombre }}</option></select></label>
+    <label>Fecha *<input type="date" name="fecha" [max]="ctx.hoy" [(ngModel)]="f.fecha" required></label><label>Tipo *<select name="tipo" [(ngModel)]="f.tipo"><option *ngFor="let t of tipos" [value]="t[0]">{{ t[1] }}</option></select></label>
+    <label>Nro. CIT *<input class="mayus" name="nro_cit" [(ngModel)]="f.nro_cit" maxlength="100" required></label><label class="ancho">Referencia *<input class="mayus" name="referencia" [(ngModel)]="f.referencia" maxlength="300" required></label>
+    <div class="mdt-acciones ancho"><button type="submit" class="mdt-boton principal" [disabled]="guardando">Guardar registro</button><button type="button" class="mdt-boton" *ngIf="derivado" (click)="derivado = null">Cancelar</button></div></div></form>
+  <div class="mdt-filtros"><label class="crece">Médico<select [(ngModel)]="filtro.medico" (ngModelChange)="cargar()"><option [ngValue]="null">Todos</option><option *ngFor="let m of medicos" [ngValue]="m.id">{{ m.nombre }}</option></select></label>
+    <label>Desde<input type="date" [(ngModel)]="filtro.desde" (change)="cargar()"></label><label>Hasta<input type="date" [(ngModel)]="filtro.hasta" (change)="cargar()"></label></div>
+  <app-empty-state *ngIf="!registros.length" icono="document-text-outline" titulo="No hay registros para mostrar"></app-empty-state>
+  <div class="mdt-tabla" *ngIf="registros.length"><table><thead><tr><th>Fecha</th><th>Médico</th><th>Tipo</th><th>Nro. CIT</th><th>Referencia</th><th>Registrado por</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let r of registros"><td class="fecha">{{ r.fecha | date:'dd/MM/yyyy' }}</td><td>{{ r.medico }}</td><td>{{ r.tipo_texto }}</td><td>{{ r.nro_cit }}</td><td>{{ r.referencia }}<small *ngIf="r.paciente">{{ r.paciente }}</small></td><td>{{ r.registrado_por }}</td>
+      <td><button type="button" class="mdt-boton chico peligro" [disabled]="guardando" (click)="eliminar(r)" [attr.aria-label]="'Eliminar el registro CIT ' + r.nro_cit">Eliminar</button></td></tr></tbody></table></div>
+</ng-container>

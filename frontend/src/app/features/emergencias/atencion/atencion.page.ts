@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { EmergenciaService, PacienteTriaje } from '../../../core/services/emergencia.service';
 import { ClinicoService } from '../../../core/services/clinico.service';
-import { Diagnostico } from '../../../core/models/clinico.model';
+import { Diagnostico, opcionesDiagnostico } from '../../../core/models/clinico.model';
 import { ToastService } from '../../../shared/services/toast.service';
 
 @Component({
@@ -13,6 +13,7 @@ import { ToastService } from '../../../shared/services/toast.service';
 export class AtencionEmergenciaPage implements OnInit {
   pacientesActivos: PacienteTriaje[] = [];
   diagnosticos: Diagnostico[] = [];
+  diagnosticosOpc: ReturnType<typeof opcionesDiagnostico> = [];
   pacienteSeleccionado: PacienteTriaje | null = null;
   cargando = true;
   guardado = false;
@@ -48,7 +49,7 @@ export class AtencionEmergenciaPage implements OnInit {
       this.pacientesActivos = lista.filter(p => p.estado === 'en_atencion');
       this.cargando = false;
     });
-    this.clinicoService.listarDiagnosticos().subscribe(d => this.diagnosticos = d);
+    this.clinicoService.listarDiagnosticos().subscribe(d => { this.diagnosticos = d; this.diagnosticosOpc = opcionesDiagnostico(d); });
   }
 
   seleccionar(p: PacienteTriaje): void {

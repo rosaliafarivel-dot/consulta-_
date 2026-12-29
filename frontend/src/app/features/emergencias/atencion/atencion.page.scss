@@ -80,6 +80,17 @@
     --padding-end: 12px;
   }
 
+  .campo-buscable {
+    min-width: 0;
+    padding: 8px 12px 4px;
+    border: 1px solid var(--glass-border-soft);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--surface-raised) 60%, var(--surface-sunken));
+    color: var(--text-primary);
+
+    > span { font-size: .75rem; }
+  }
+
   ion-select {
     padding-inline: 12px;
 

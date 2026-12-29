@@ -1,0 +1,19 @@
+<div class="mdt-cabeza"><div><h1>{{ r.titulo }}</h1><p>{{ r.nota }}</p></div><div class="mdt-acciones" *ngIf="datos && !cargando"><button type="button" class="mdt-boton" (click)="imprimir()">Imprimir</button><button type="button" class="mdt-boton" (click)="excel()">Excel</button></div></div>
+<form class="mdt-filtros" *ngIf="r.filtros.length" (ngSubmit)="generar()">
+  <label class="crece" *ngIf="usa('medico')">Médico *<select name="medico" [(ngModel)]="f['medico']" required><option [ngValue]="null" disabled>Elegir</option><option *ngFor="let m of medicos" [ngValue]="m.id">{{ m.nombre }}</option></select></label>
+  <label class="crece" *ngIf="usa('empresa')">Empresa *<app-select-buscable name="empresa" [(ngModel)]="f['empresa']" [opciones]="empresas" placeholder="Buscar por nombre o NIT" ariaLabel="Empresa"></app-select-buscable></label>
+  <label class="crece" *ngIf="usa('q')">Paciente<input name="q" type="search" [(ngModel)]="f['q']" placeholder="Apellidos o nombres"></label>
+  <label *ngIf="usa('tipo')">Tipo<select name="tipo" [(ngModel)]="f['tipo']"><option value="">Todos</option><option value="PRE">Preocupacional</option><option value="POST">Postocupacional</option><option value="CONTROL">Control periódico</option><option value="INCAP" *ngIf="r.clave === 'empresa'">Incapacidad</option></select></label>
+  <label>{{ r.etiquetas?.[0] || 'Desde' }}<input name="desde" type="date" [(ngModel)]="f['desde']"></label><label>{{ r.etiquetas?.[1] || 'Hasta' }}<input name="hasta" type="date" [(ngModel)]="f['hasta']"></label>
+  <button type="submit" class="mdt-boton principal">Generar</button>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error"><app-empty-state *ngIf="!datos" icono="bar-chart-outline" titulo="Elige los datos y presiona Generar"></app-empty-state>
+  <ng-container *ngIf="datos as d"><p class="mdt-nota"><span *ngFor="let x of d.datos">{{ x[0] }}: <b>{{ x[1] }}</b>&ensp;</span></p><p class="mdt-nota" *ngIf="d.nota">{{ d.nota }}</p><br>
+    <section class="mdt-tarjeta" *ngFor="let s of d.secciones"><h2 *ngIf="s.titulo">{{ s.titulo }}</h2><p class="mdt-nota" *ngIf="!s.filas.length && s.vacio">{{ s.vacio }}</p>
+      <div class="mdt-tabla" *ngIf="s.filas.length"><table><thead><tr><th *ngFor="let k of s.columnas; let i = index" [class.num]="numero(s.filas[0][i]) && i !== s.barras">{{ k }}</th></tr></thead>
+        <tbody><tr *ngFor="let fila of s.filas"><td *ngFor="let v of fila; let i = index" [class.num]="numero(v) && i !== s.barras"><div class="mdt-barra" *ngIf="i === s.barras; else simple"><i [style.width.px]="largo(s, v)"></i>{{ v }}</div><ng-template #simple>{{ v }}</ng-template></td></tr></tbody>
+        <tfoot *ngIf="s.pie as pie"><tr><td *ngFor="let v of pie" [class.num]="numero(v)">{{ v }}</td></tr></tfoot></table></div>
+      <p *ngIf="s.total"><b>{{ s.total }}</b></p></section></ng-container>
+</ng-container>

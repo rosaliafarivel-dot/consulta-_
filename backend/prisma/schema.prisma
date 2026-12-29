@@ -6843,3 +6843,232 @@ model AlpAuditoria {
   @@index([sedeId, creadoEn], map: "alp_auditoria_sede_fecha_idx")
   @@map("alp_auditoria")
 }
+
+model MdtFuncion {
+  sedeId    Int?   @map("sede_establecimiento_id")
+  id        Int    @id @default(autoincrement()) @map("mdf_id")
+  usuarioId Int    @map("mdf_usuario_id")
+  funcion   String @map("mdf_funcion")
+
+  @@unique([sedeId, usuarioId], map: "mdt_funciones_sede_usuario_key")
+  @@map("mdt_funciones")
+}
+
+/// Médicos de INTEGRA que atienden en Medicina del Trabajo.
+model MdtMedico {
+  sedeId      Int?    @map("sede_establecimiento_id")
+  id          Int     @id @default(autoincrement()) @map("mdm_id")
+  medicoId    Int     @map("mdm_medico_id")
+  tipo        String  @map("mdm_tipo")
+  consultorio Int?    @map("mdm_consultorio")
+  activo      Boolean @default(true) @map("mdm_activo")
+
+  @@unique([sedeId, medicoId], map: "mdt_medicos_sede_medico_key")
+  @@map("mdt_medicos")
+}
+
+/// Datos que se imprimen en boletas y certificados. Una fila por sucursal.
+model MdtConfiguracion {
+  sedeId             Int?   @map("sede_establecimiento_id")
+  id                 Int    @id @default(autoincrement()) @map("mdc_id")
+  dirMedicina        String @default("") @map("mdc_dir_medicina")
+  horarioRevision    String @default("") @map("mdc_horario_revision")
+  dirLaboratorio     String @default("") @map("mdc_dir_laboratorio")
+  telLaboratorio     String @default("") @map("mdc_tel_laboratorio")
+  horarioLaboratorio String @default("") @map("mdc_horario_laboratorio")
+  dirRayosX          String @default("") @map("mdc_dir_rayos_x")
+  telRayosX          String @default("") @map("mdc_tel_rayos_x")
+  horarioRayosX      String @default("") @map("mdc_horario_rayos_x")
+  nombreEncargado    String @default("") @map("mdc_nombre_encargado")
+  cargoEncargado     String @default("") @map("mdc_cargo_encargado")
+
+  @@unique([sedeId], map: "mdt_configuracion_sede_key")
+  @@map("mdt_configuracion")
+}
+
+/// Exámenes ocupacionales. Comparten las fichas del día; la base impide repetir una ficha vigente (índice en la migración).
+model MdtExamen {
+  sedeId            Int?      @map("sede_establecimiento_id")
+  id                Int       @id @default(autoincrement()) @map("mde_id")
+  tipo              String    @map("mde_tipo")
+  nroRecibo         String    @default("") @map("mde_nro_recibo")
+  nroSigep          String    @default("") @map("mde_nro_sigep")
+  apellidoPaterno   String    @map("mde_apellido_paterno")
+  apellidoMaterno   String    @default("") @map("mde_apellido_materno")
+  nombres           String    @map("mde_nombres")
+  sexo              String    @map("mde_sexo")
+  fechaNacimiento   DateTime  @map("mde_fecha_nacimiento") @db.Date
+  posibleEmbarazo   Boolean   @default(false) @map("mde_posible_embarazo")
+  empresaId         Int       @map("mde_empresa_id")
+  empresa           String    @map("mde_empresa")
+  fechaIngreso      DateTime? @map("mde_fecha_ingreso") @db.Date
+  telefono          String    @default("") @map("mde_telefono")
+  telefonoEncargado String    @default("") @map("mde_telefono_encargado")
+  fechaSolicitud    DateTime  @map("mde_fecha_solicitud") @db.Date
+  fechaProgramada   DateTime? @map("mde_fecha_programada") @db.Date
+  fechaRevision     DateTime? @map("mde_fecha_revision") @db.Date
+  fechaCaducidad    DateTime? @map("mde_fecha_caducidad") @db.Date
+  ficha             Int?      @map("mde_ficha")
+  horaCita          String?   @map("mde_hora_cita")
+  laboratorio       Boolean   @default(true) @map("mde_laboratorio")
+  rayosX            Boolean   @default(true) @map("mde_rayos_x")
+  observaciones     String    @default("") @map("mde_observaciones")
+  reprogramado      Boolean   @default(false) @map("mde_reprogramado")
+  motivoCambio      String    @default("") @map("mde_motivo_cambio")
+  modificadoPor     String?   @map("mde_modificado_por")
+  modificadoEn      DateTime? @map("mde_modificado_en")
+  anulado           Boolean   @default(false) @map("mde_anulado")
+  motivoAnulacion   String    @default("") @map("mde_motivo_anulacion")
+  anuladoPor        String?   @map("mde_anulado_por")
+  anuladoEn         DateTime? @map("mde_anulado_en")
+  creadoPorId       Int       @map("mde_creado_por_id")
+  creadoPor         String    @map("mde_creado_por")
+  creadoEn          DateTime  @default(now()) @map("mde_creado_en")
+  matricula         String    @default("") @map("mde_matricula")
+  nroHistoria       String    @default("") @map("mde_nro_historia")
+  tipoSolicitud     String?   @map("mde_tipo_solicitud")
+  derivadoId        Int?      @map("mde_derivado_id")
+  derivado          String    @default("") @map("mde_derivado")
+  fechaEntrega      DateTime? @map("mde_fecha_entrega") @db.Date
+  entregadoA        String    @default("") @map("mde_entregado_a")
+  datos             Json      @default("{}") @map("mde_datos")
+
+  turnos      MdtTurno[]
+  signos      MdtSignos?
+  informes    MdtInforme[]
+  certificado MdtCertificado?
+
+  @@index([sedeId, tipo, fechaSolicitud], map: "mdt_examenes_sede_tipo_solicitud_idx")
+  @@index([sedeId, apellidoPaterno, nombres], map: "mdt_examenes_paciente_idx")
+  @@index([sedeId, fechaProgramada], map: "mdt_examenes_sede_programada_idx")
+  @@map("mdt_examenes")
+}
+
+/// Ficha de un médico en un día. Sin examen es una ficha bloqueada.
+model MdtTurno {
+  sedeId      Int?       @map("sede_establecimiento_id")
+  id          Int        @id @default(autoincrement()) @map("mdt_id")
+  fecha       DateTime   @map("mdt_fecha") @db.Date
+  medicoId    Int        @map("mdt_medico_id")
+  medico      String     @map("mdt_medico")
+  ficha       Int        @map("mdt_ficha")
+  tipo        String     @map("mdt_tipo")
+  examenId    Int?       @map("mdt_examen_id")
+  examen      MdtExamen? @relation(fields: [examenId], references: [id])
+  motivo      String     @default("") @map("mdt_motivo")
+  anulado     Boolean    @default(false) @map("mdt_anulado")
+  completado  Boolean    @default(false) @map("mdt_completado")
+  revisadoEn  DateTime?  @map("mdt_revisado_en")
+  ausente     Boolean    @default(false) @map("mdt_ausente")
+  derivado    Boolean    @default(false) @map("mdt_derivado")
+  observacion String     @default("") @map("mdt_observacion")
+  creadoPor   String     @map("mdt_creado_por")
+  creadoEn    DateTime   @default(now()) @map("mdt_creado_en")
+
+  registro MdtRegistro?
+
+  @@index([sedeId, fecha], map: "mdt_turnos_sede_fecha_idx")
+  @@index([examenId], map: "mdt_turnos_examen_idx")
+  @@map("mdt_turnos")
+}
+
+model MdtSignos {
+  sedeId        Int?      @map("sede_establecimiento_id")
+  id            Int       @id @default(autoincrement()) @map("mds_id")
+  examenId      Int       @unique(map: "mdt_signos_examen_key") @map("mds_examen_id")
+  examen        MdtExamen @relation(fields: [examenId], references: [id])
+  fecha         DateTime  @map("mds_fecha") @db.Date
+  peso          Decimal   @map("mds_peso") @db.Decimal(5, 2)
+  talla         Decimal   @map("mds_talla") @db.Decimal(4, 2)
+  imc           Decimal   @map("mds_imc") @db.Decimal(5, 2)
+  sistolica     Int       @map("mds_sistolica")
+  diastolica    Int       @map("mds_diastolica")
+  cardiaca      Int       @map("mds_cardiaca")
+  respiratoria  Int       @map("mds_respiratoria")
+  temperatura   Decimal   @map("mds_temperatura") @db.Decimal(4, 1)
+  saturacion    Int       @map("mds_saturacion")
+  estadoCivil   String    @default("") @map("mds_estado_civil")
+  cargo         String    @default("") @map("mds_cargo")
+  observaciones String    @default("") @map("mds_observaciones")
+  registradoPor String    @map("mds_registrado_por")
+  actualizadoEn DateTime  @updatedAt @map("mds_actualizado_en")
+
+  @@map("mdt_signos")
+}
+
+/// Informes de laboratorio (LAB), hemograma (HEMO) y rayos X (RX).
+model MdtInforme {
+  sedeId       Int?      @map("sede_establecimiento_id")
+  id           Int       @id @default(autoincrement()) @map("mdi_id")
+  examenId     Int       @map("mdi_examen_id")
+  examen       MdtExamen @relation(fields: [examenId], references: [id])
+  clase        String    @map("mdi_clase")
+  fechaEstudio DateTime  @map("mdi_fecha_estudio") @db.Date
+  codigo       String    @default("") @map("mdi_codigo")
+  datos        Json      @default("{}") @map("mdi_datos")
+  informadoPor String    @map("mdi_informado_por")
+  recibido     Boolean   @default(false) @map("mdi_recibido")
+  recibidoPor  String?   @map("mdi_recibido_por")
+  recibidoEn   DateTime? @map("mdi_recibido_en")
+  sinInforme   Boolean   @default(false) @map("mdi_sin_informe")
+  creadoEn     DateTime  @default(now()) @map("mdi_creado_en")
+
+  @@unique([examenId, clase], map: "mdt_informes_examen_clase_key")
+  @@index([sedeId, clase, fechaEstudio], map: "mdt_informes_sede_clase_fecha_idx")
+  @@map("mdt_informes")
+}
+
+/// Certificado médico, o revisión médica si el trámite es de incapacidad.
+model MdtCertificado {
+  sedeId        Int?      @map("sede_establecimiento_id")
+  id            Int       @id @default(autoincrement()) @map("mdx_id")
+  examenId      Int       @unique(map: "mdt_certificados_examen_key") @map("mdx_examen_id")
+  examen        MdtExamen @relation(fields: [examenId], references: [id])
+  medicoId      Int       @map("mdx_medico_id")
+  medico        String    @map("mdx_medico")
+  especialidad  String    @default("") @map("mdx_especialidad")
+  fechaExamen   DateTime  @map("mdx_fecha_examen") @db.Date
+  conclusion    String?   @map("mdx_conclusion")
+  datos         Json      @default("{}") @map("mdx_datos")
+  laborales     Json      @default("[]") @map("mdx_laborales")
+  diagnosticos  Json      @default("[]") @map("mdx_diagnosticos")
+  finalizado    Boolean   @default(false) @map("mdx_finalizado")
+  finalizadoEn  DateTime? @map("mdx_finalizado_en")
+  guardadoPor   String    @map("mdx_guardado_por")
+  creadoEn      DateTime  @default(now()) @map("mdx_creado_en")
+  actualizadoEn DateTime  @updatedAt @map("mdx_actualizado_en")
+
+  @@index([sedeId, fechaExamen], map: "mdt_certificados_sede_fecha_idx")
+  @@map("mdt_certificados")
+}
+
+model MdtRegistro {
+  sedeId        Int?      @map("sede_establecimiento_id")
+  id            Int       @id @default(autoincrement()) @map("mdr_id")
+  turnoId       Int?      @unique(map: "mdt_registros_turno_key") @map("mdr_turno_id")
+  turno         MdtTurno? @relation(fields: [turnoId], references: [id])
+  medicoId      Int       @map("mdr_medico_id")
+  medico        String    @map("mdr_medico")
+  fecha         DateTime  @map("mdr_fecha") @db.Date
+  tipo          String    @map("mdr_tipo")
+  nroCit        String    @map("mdr_nro_cit")
+  referencia    String    @map("mdr_referencia")
+  registradoPor String    @map("mdr_registrado_por")
+  creadoEn      DateTime  @default(now()) @map("mdr_creado_en")
+
+  @@index([sedeId, fecha], map: "mdt_registros_sede_fecha_idx")
+  @@map("mdt_registros")
+}
+
+model MdtAuditoria {
+  sedeId    Int?     @map("sede_establecimiento_id")
+  id        Int      @id @default(autoincrement()) @map("mda_id")
+  usuarioId Int      @map("mda_usuario_id")
+  usuario   String   @map("mda_usuario")
+  accion    String   @map("mda_accion")
+  detalle   String   @map("mda_detalle")
+  creadoEn  DateTime @default(now()) @map("mda_creado_en")
+
+  @@index([sedeId, creadoEn], map: "mdt_auditoria_sede_fecha_idx")
+  @@map("mdt_auditoria")
+}

@@ -1,0 +1,26 @@
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error && x as e">
+  <div class="mdt-cabeza"><div><h1>{{ e.nombre }}</h1><p>{{ e.tipo_texto }} N° {{ e.id }} <span class="mdt-marca" [ngClass]="estado(e)[1]">{{ estado(e)[0] }}</span></p></div><div class="mdt-acciones"><a class="mdt-boton" routerLink="/medicina-trabajo/incapacidades">Volver</a>
+    <a class="mdt-boton" *ngIf="e.con_revision && ctx.permisos.clinico" [routerLink]="['/medicina-trabajo/certificado', e.id]">Ver revisión médica</a>
+    <ng-container *ngIf="ctx.permisos.programar && !e.anulado"><ng-container *ngIf="!e.revisado && !e.con_revision"><button type="button" class="mdt-boton principal" (click)="abrir('programar')">{{ e.cita ? 'Reprogramar cita' : 'Programar cita' }}</button><a class="mdt-boton" [routerLink]="['/medicina-trabajo/incapacidades', e.id, 'editar']">Editar</a></ng-container>
+      <button type="button" class="mdt-boton" (click)="abrir('salida')">Registrar entrega</button><button type="button" class="mdt-boton peligro" *ngIf="!e.revisado && !e.con_revision" (click)="abrir('anular')">Anular</button></ng-container>
+    <button type="button" class="mdt-boton" *ngIf="ctx.permisos.admin" (click)="corrigiendo = !corrigiendo">Corregir datos</button></div></div>
+  <app-mdt-corregir *ngIf="corrigiendo" [persona]="e" (listo)="corrigiendo = false; $event && cargar()"></app-mdt-corregir>
+  <p class="mdt-error" *ngIf="e.anulado"><b>Anulado</b> por {{ e.anulado_por }} el {{ e.anulado_en | date:'dd/MM/yyyy HH:mm' }}. Motivo: {{ e.motivo_anulacion }}</p>
+  <p class="mdt-aviso" *ngIf="e.modificado_por && !e.anulado"><b>{{ e.reprogramado ? 'Reprogramado' : 'Modificado' }}</b>. Último cambio de {{ e.modificado_por }} el {{ e.modificado_en | date:'dd/MM/yyyy HH:mm' }}. Motivo: {{ e.motivo_cambio }}</p>
+
+  <form class="mdt-tarjeta" *ngIf="accion" (ngSubmit)="aplicar()"><h2>{{ titulos[accion] }}</h2><div class="mdt-campos">
+    <ng-container *ngIf="accion === 'programar'"><label>Fecha de revisión *<input type="date" name="fecha" [min]="ctx.hoy" [(ngModel)]="f['fecha']" required></label><label>Primera ficha *<input type="number" name="ficha" min="1" max="99" [(ngModel)]="f['ficha']" required></label><label>Fichas seguidas *<input type="number" name="cantidad" min="1" max="22" [(ngModel)]="f['cantidad']" required></label>
+      <p class="mdt-nota ancho">La cita es con {{ e.derivado }}.</p></ng-container>
+    <ng-container *ngIf="accion === 'salida'"><label>CITE de salida<input class="mayus" name="cite_salida" [(ngModel)]="f['cite_salida']" maxlength="100"></label><label>Fecha de entrega *<input type="date" name="fecha_entrega" [min]="e.fecha_recepcion" [max]="ctx.hoy" [(ngModel)]="f['fecha_entrega']" required></label>
+      <fieldset class="ancho"><legend>Entregado a *</legend><label class="mdt-check" *ngFor="let d of e.destinos"><input type="checkbox" [name]="d[0]" [(ngModel)]="destinos[d[0]]"> {{ d[1] }}</label></fieldset></ng-container>
+    <label class="ancho" *ngIf="accion === 'anular' || (accion === 'programar' && e.cita)">Motivo *<textarea class="mayus" name="motivo" [(ngModel)]="f['motivo']" maxlength="300" required></textarea></label>
+    <div class="mdt-acciones ancho"><button type="submit" class="mdt-boton" [class.principal]="accion !== 'anular'" [class.peligro]="accion === 'anular'" [disabled]="guardando">{{ accion === 'anular' ? 'Anular trámite' : 'Guardar' }}</button><button type="button" class="mdt-boton" (click)="accion = null">Cancelar</button></div></div></form>
+
+  <section class="mdt-tarjeta"><h2>Trámite</h2><dl class="mdt-datos"><div><dt>Recepción</dt><dd>{{ e.fecha_recepcion | date:'dd/MM/yyyy' }}</dd></div><div><dt>Médico del trabajo</dt><dd>{{ e.derivado }}</dd></div><div><dt>Cita</dt><dd>{{ e.cita ? (e.cita.fecha | date:'dd/MM/yyyy') + ', fichas ' + e.cita.desde + ' a ' + e.cita.hasta : 'Sin programar' }}</dd></div>
+    <div><dt>CITE de la nota</dt><dd>{{ e.cite_nota || '—' }}</dd></div><div><dt>Quién deriva</dt><dd>{{ e.quien_deriva || '—' }}</dd></div><div><dt>Enfermería</dt><dd>{{ e.enfermera || '—' }}</dd></div><div><dt>Registrado por</dt><dd>{{ e.creado_por }}</dd></div>
+    <div *ngIf="e.referencia"><dt>Referencia</dt><dd>{{ e.referencia }}</dd></div><div *ngIf="e.observaciones"><dt>Observaciones</dt><dd>{{ e.observaciones }}</dd></div></dl></section>
+  <section class="mdt-tarjeta" *ngIf="e.fecha_entrega"><h2>Entrega</h2><dl class="mdt-datos"><div><dt>Fecha</dt><dd>{{ e.fecha_entrega | date:'dd/MM/yyyy' }}</dd></div><div><dt>CITE de salida</dt><dd>{{ e.cite_salida || '—' }}</dd></div><div><dt>Entregado a</dt><dd>{{ entregadoA(e) }}</dd></div></dl></section>
+  <section class="mdt-tarjeta"><h2>Asegurado</h2><dl class="mdt-datos"><div><dt>Matrícula</dt><dd>{{ e.matricula }}</dd></div><div><dt>Sexo</dt><dd>{{ e.sexo === 'F' ? 'Femenino' : 'Masculino' }}</dd></div><div><dt>Nacimiento</dt><dd>{{ e.fecha_nacimiento | date:'dd/MM/yyyy' }} ({{ e.edad }} años)</dd></div><div><dt>Teléfono</dt><dd>{{ e.telefono || '—' }}</dd></div><div><dt>Empresa</dt><dd>{{ e.empresa }}</dd></div></dl></section>
+</ng-container>

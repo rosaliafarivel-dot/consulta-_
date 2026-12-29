@@ -1,0 +1,69 @@
+<div class="mdt-cabeza"><div><h1>{{ id ? 'Editar ' + t.nombre : t.nuevo }}</h1><p>Los campos con * son obligatorios.</p></div>
+  <a class="mdt-boton" [routerLink]="volver">Volver</a></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<form *ngIf="!cargando && !error" (ngSubmit)="enviar()">
+  <div class="mdt-exito" *ngIf="ultimo as u"><span>Registrado: <b>{{ u.nombre }}</b>, ficha {{ u.ficha }} a las {{ u.hora }}. Continúa con la siguiente persona.</span>
+    <button type="button" class="mdt-boton chico" *ngIf="u.laboratorio || u.rayos_x" (click)="imprimir(u)">Imprimir sus boletas</button></div>
+
+  <section class="mdt-tarjeta" *ngIf="!id"><label class="mdt-check"><input type="checkbox" name="grupal" [(ngModel)]="grupal"> Programación grupal</label>
+    <p class="mdt-nota">Al guardar se mantienen la empresa, {{ t.tipo === 'CONTROL' ? '' : 'el recibo, el SIGEP, ' }}las fechas y el teléfono del encargado para la siguiente persona.</p></section>
+
+  <section class="mdt-tarjeta" *ngIf="t.tipo === 'CONTROL'"><h2>Asegurado</h2><div class="mdt-campos">
+    <label>Matrícula del asegurado *<input class="mayus" name="matricula" [(ngModel)]="f.matricula" (blur)="buscarAsegurado()" maxlength="20" required></label>
+    <label>Nro. de historia clínica<input class="mayus" name="nro_historia" [(ngModel)]="f.nro_historia" maxlength="50"></label>
+    <p class="mdt-nota ancho" *ngIf="!id">Si el asegurado ya vino antes, sus datos se completan al escribir la matrícula.</p>
+  </div></section>
+  <section class="mdt-tarjeta" *ngIf="t.tipo !== 'CONTROL'"><h2>Datos del recibo</h2><div class="mdt-campos">
+    <label>Nro. recibo *<input class="mayus" name="nro_recibo" [(ngModel)]="f.nro_recibo" maxlength="50"></label>
+    <label>Nro. documento SIGEP *<input class="mayus" name="nro_sigep" [(ngModel)]="f.nro_sigep" (ngModelChange)="revisarCoincidencias()" maxlength="50"></label>
+    <label *ngIf="t.tipo === 'POST'">Matrícula del asegurado<input class="mayus" name="matricula" [(ngModel)]="f.matricula" (blur)="buscarAsegurado()" maxlength="20"></label>
+    <p class="mdt-nota ancho">Llena al menos el recibo o el SIGEP.</p>
+  </div></section>
+  <p class="mdt-aviso" *ngIf="avisos.sigep as d"><b>Posible duplicado:</b> {{ d.nombre }}, de {{ d.empresa }}, ya tiene un examen con ese SIGEP, del {{ d.fecha_solicitud | date:'dd/MM/yyyy' }}. Verifica antes de continuar.</p>
+
+  <section class="mdt-tarjeta"><h2>Datos del paciente</h2><div class="mdt-campos">
+    <label>Apellido paterno *<input class="mayus" name="apellido_paterno" [(ngModel)]="f.apellido_paterno" (ngModelChange)="revisarCoincidencias()" maxlength="100" required></label>
+    <label>Apellido materno<input class="mayus" name="apellido_materno" [(ngModel)]="f.apellido_materno" (ngModelChange)="revisarCoincidencias()" maxlength="100"></label>
+    <label>Nombres *<input class="mayus" name="nombres" [(ngModel)]="f.nombres" (ngModelChange)="revisarCoincidencias()" maxlength="150" required></label>
+    <label>Sexo *<select name="sexo" [(ngModel)]="f.sexo" (ngModelChange)="cambiarEmbarazo()" required><option value="" disabled>Seleccionar</option><option value="M">Masculino</option><option value="F">Femenino</option></select></label>
+    <label>Fecha de nacimiento *<input name="fecha_nacimiento" type="date" [max]="ctx.hoy" [(ngModel)]="f.fecha_nacimiento" required></label>
+    <label>Edad<input name="edad" [value]="edad" readonly tabindex="-1"></label>
+    <label class="mdt-check" *ngIf="f.sexo === 'F'"><input type="checkbox" name="posible_embarazo" [(ngModel)]="f.posible_embarazo" (ngModelChange)="cambiarEmbarazo()"> Posible embarazo</label>
+  </div></section>
+  <div class="mdt-aviso" *ngIf="avisos.tramites.length"><b>Este paciente ya tiene trámites registrados:</b>
+    <ul><li *ngFor="let t of avisos.tramites">{{ t.tipo_texto }}, {{ t.empresa }}, programado para el {{ t.fecha_programada | date:'dd/MM/yyyy' }}</li></ul></div>
+
+  <section class="mdt-tarjeta"><h2>Datos laborales</h2><div class="mdt-campos">
+    <label>Empresa *<app-select-buscable name="empresa_id" [(ngModel)]="f.empresa_id" [opciones]="empresas" placeholder="Buscar por nombre o NIT" ariaLabel="Empresa"></app-select-buscable></label>
+    <label *ngIf="t.tipo !== 'CONTROL'">Fecha de ingreso *<input name="fecha_ingreso" type="date" [(ngModel)]="f.fecha_ingreso" required></label>
+    <label>{{ t.tipo === 'PRE' ? 'Teléfono del ingresante' : 'Teléfono del trabajador' }}<input name="telefono" type="tel" [(ngModel)]="f.telefono" maxlength="20"></label>
+    <label>Teléfono del encargado<input name="telefono_encargado" type="tel" [(ngModel)]="f.telefono_encargado" maxlength="20"></label>
+  </div></section>
+
+  <section class="mdt-tarjeta"><h2>Fechas</h2><div class="mdt-campos">
+    <label>Fecha de solicitud<input name="solicitud" type="date" [value]="solicitud" readonly tabindex="-1"></label>
+    <label>Fecha programada *<input name="fecha_programada" type="date" [min]="solicitud" [(ngModel)]="f.fecha_programada" (ngModelChange)="verFichas()" required>
+      <span class="mdt-nota" *ngIf="fichas as n">{{ n.libres }} de {{ n.total }} fichas libres</span></label>
+    <label>Fecha de revisión médica *<input name="fecha_revision" type="date" [min]="solicitud" [(ngModel)]="f.fecha_revision" required></label>
+    <label>Fecha de caducidad *<input name="fecha_caducidad" type="date" [min]="solicitud" [(ngModel)]="f.fecha_caducidad" required></label>
+  </div></section>
+
+  <section class="mdt-tarjeta"><h2>Exámenes requeridos</h2><div class="mdt-campos">
+    <label class="mdt-check"><input type="checkbox" name="laboratorio" [(ngModel)]="f.laboratorio"> Examen de laboratorio</label>
+    <label class="mdt-check"><input type="checkbox" name="rayos_x" [(ngModel)]="f.rayos_x" [disabled]="f.posible_embarazo"> Examen de rayos X</label>
+    <ng-container *ngIf="t.tipo === 'CONTROL'">
+      <fieldset class="ancho" *ngIf="f.laboratorio"><legend>Análisis de laboratorio</legend><label class="mdt-check" *ngFor="let a of analisis"><input type="checkbox" [name]="a[0]" [(ngModel)]="$any(f)[a[0]]"> {{ a[1] }}</label>
+        <label>Otro análisis<input class="mayus" name="lab_otro" [(ngModel)]="f.lab_otro" maxlength="150"></label></fieldset>
+      <label class="mdt-check"><input type="checkbox" name="interconsulta" [(ngModel)]="f.interconsulta"> Interconsulta</label>
+      <label *ngIf="f.interconsulta">Especialidad *<input class="mayus" name="especialidad" [(ngModel)]="f.especialidad" maxlength="150" required></label>
+      <label>Grupo sanguíneo<select name="grupo_sanguineo" [(ngModel)]="f.grupo_sanguineo"><option value="">Sin dato</option><option *ngFor="let g of grupos" [value]="g">{{ g }}</option></select></label>
+    </ng-container>
+    <p class="mdt-nota ancho" *ngIf="f.posible_embarazo">Con posible embarazo no se solicita la placa de tórax.</p>
+    <label class="ancho">Observaciones (no se imprimen)<textarea class="mayus" name="observaciones" [(ngModel)]="f.observaciones" maxlength="1000"></textarea></label>
+    <label class="ancho" *ngIf="id">Motivo de la modificación *<textarea class="mayus" name="motivo" [(ngModel)]="f.motivo" maxlength="300" required></textarea></label>
+  </div></section>
+
+  <div class="mdt-acciones"><button type="submit" class="mdt-boton principal" [disabled]="guardando">{{ id ? 'Guardar cambios' : 'Registrar programación' }}</button>
+    <a class="mdt-boton" [routerLink]="volver">Cancelar</a></div>
+</form>

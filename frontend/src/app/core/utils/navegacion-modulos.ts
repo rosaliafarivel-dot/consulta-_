@@ -3,7 +3,7 @@ import { Modulo } from '../models/modulo.model';
 export const RUTA_VIGENCIA = '/vigencia-derechos';
 
 /** Los que encabezan el menú, en este orden; el resto conserva el suyo. */
-const PRIMEROS = ['/afiliacion', '/cotizaciones', RUTA_VIGENCIA, '/reserva-fichas', '/subsidios'];
+const PRIMEROS = ['/afiliacion', '/cotizaciones', RUTA_VIGENCIA, '/medicina-trabajo', '/reserva-fichas', '/subsidios'];
 
 export function ordenarNavegacion(modulos: Modulo[]): Modulo[] {
   const posicion = (ruta: string) => {

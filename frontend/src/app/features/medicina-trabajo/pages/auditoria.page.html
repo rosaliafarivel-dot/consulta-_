@@ -1,0 +1,9 @@
+<div class="mdt-cabeza"><div><h1>Auditoría</h1><p>Últimas 500 acciones: quién hizo qué y cuándo.</p></div></div>
+<div class="mdt-filtros"><label>Persona<select [(ngModel)]="usuario" (ngModelChange)="cargar()"><option value="">Todas</option><option *ngFor="let u of usuarios" [value]="u">{{ u }}</option></select></label></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<app-empty-state *ngIf="!cargando && !error && !registros.length" icono="reader-outline" titulo="Todavía no hay acciones registradas"></app-empty-state>
+<div class="mdt-tabla" *ngIf="!cargando && !error && registros.length"><table>
+  <thead><tr><th>Fecha</th><th>Persona</th><th>Acción</th></tr></thead>
+  <tbody><tr *ngFor="let r of registros"><td class="fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ r.usuario }}</td><td>{{ r.detalle }}</td></tr></tbody>
+</table></div>

@@ -1,0 +1,29 @@
+<div class="mdt-cabeza"><div><h1>Fichas de atención</h1><p>{{ ctx.hoy | date:'dd/MM/yyyy' }}. Elige un paciente y después una ficha libre del médico.</p></div>
+  <button type="button" class="mdt-boton" (click)="cargar()">Actualizar</button></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<div class="mdt-dos" *ngIf="!cargando && !error">
+  <section class="mdt-tarjeta"><h2>Pacientes sin ficha hoy</h2>
+    <form class="mdt-filtros" (ngSubmit)="buscar()"><label class="crece">Buscar<input name="q" type="search" [(ngModel)]="q" placeholder="Nombre, matrícula o recibo"></label><button type="submit" class="mdt-boton">Buscar</button></form>
+    <p class="mdt-nota" *ngIf="!pacientes.length">No hay pacientes para mostrar. Con el buscador aparecen también los de otras fechas.</p>
+    <div class="mdt-opciones"><button type="button" *ngFor="let p of pacientes" [class.elegida]="elegido?.id === p.id" [attr.aria-pressed]="elegido?.id === p.id" (click)="elegir(p)">
+      <b>{{ p.nombre }}</b><small>{{ p.tipo_texto }}, {{ p.empresa }}</small><small *ngIf="p.fecha_programada">Programado para el {{ p.fecha_programada | date:'dd/MM/yyyy' }}{{ p.revisado ? ', ya fue atendido antes' : '' }}</small></button></div>
+  </section>
+  <div>
+    <p class="mdt-aviso" *ngIf="elegido as p"><b>{{ p.nombre }}</b>, {{ p.tipo_texto }}. Elige una ficha libre.
+      <label class="mdt-linea" *ngIf="p.tipo === 'INCAP'">Fichas seguidas que necesita <input type="number" min="1" max="22" [(ngModel)]="cantidad"></label></p>
+    <form class="mdt-tarjeta" *ngIf="abierto as t" (ngSubmit)="liberar()"><h2>Ficha {{ t.ficha }}: {{ t.paciente.nombre }}</h2>
+      <p class="mdt-nota">{{ t.paciente.tipo_texto }}, {{ t.paciente.empresa }}. {{ t.medico }}.</p>
+      <ng-container *ngIf="!t.completado; else atendida"><label>Motivo para liberar la ficha<input class="mayus" name="motivo" [(ngModel)]="motivo" maxlength="300"></label><br>
+        <div class="mdt-acciones"><button type="button" class="mdt-boton" [disabled]="guardando" (click)="ausente()">{{ t.ausente ? 'Sí se presentó' : 'No se presentó' }}</button>
+          <button type="submit" class="mdt-boton peligro" [disabled]="guardando || !motivo.trim()">Liberar ficha</button><button type="button" class="mdt-boton" (click)="abierto = null">Cerrar</button></div></ng-container>
+      <ng-template #atendida><p>{{ t.derivado ? 'Derivado a Registro administrativo.' : 'El paciente ya fue atendido.' }}</p><button type="button" class="mdt-boton" (click)="abierto = null">Cerrar</button></ng-template>
+    </form>
+    <app-empty-state *ngIf="!medicos.length" icono="person-outline" titulo="Ningún médico atiende todavía" subtitulo="Un administrador los elige en Médicos."></app-empty-state>
+    <section class="mdt-tarjeta" *ngFor="let m of medicos"><h2>{{ m.nombre }}</h2>
+      <p class="mdt-nota">{{ m.tipo_texto }}{{ m.consultorio ? ', consultorio ' + m.consultorio : '' }}. {{ m.libres }} libres, {{ m.asignadas }} asignadas, {{ m.bloqueadas }} bloqueadas{{ m.extras ? ', ' + m.extras + (m.extras === 1 ? ' extra' : ' extras') : '' }}.</p>
+      <div class="mdt-fichas"><button type="button" *ngFor="let f of m.fichas" [ngClass]="f.estado" [disabled]="f.estado === 'bloqueada' || guardando || (f.estado === 'libre' && !m.tipo)" [title]="f.detalle" [attr.aria-label]="'Ficha ' + f.ficha + ', ' + f.estado + (f.detalle ? ', ' + f.detalle : '')" (click)="tocar(m, f)">
+        <b>{{ f.ficha }}</b><small>{{ f.detalle || (f.ficha > 22 ? 'Extra' : 'Libre') }}</small></button></div>
+    </section>
+  </div>
+</div>

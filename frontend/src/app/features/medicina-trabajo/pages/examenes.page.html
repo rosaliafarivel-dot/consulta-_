@@ -1,0 +1,28 @@
+<div class="mdt-cabeza"><div><h1>{{ t.titulo }}</h1><p>{{ lista.total }} {{ lista.total === 1 ? 'registro' : 'registros' }}</p></div>
+  <a class="mdt-boton principal" *ngIf="ctx.permisos.programar" [routerLink]="['/medicina-trabajo', t.ruta, 'nuevo']">{{ t.nuevo }}</a></div>
+<form class="mdt-filtros" (ngSubmit)="irA(1)">
+  <label class="crece">Paciente<input name="q" type="search" [(ngModel)]="filtros['q']" placeholder="Apellidos o nombres"></label>
+  <ng-container *ngIf="t.tipo !== 'CONTROL'"><label>Nro. recibo<input name="recibo" [(ngModel)]="filtros['recibo']"></label>
+  <label>Nro. SIGEP<input name="sigep" [(ngModel)]="filtros['sigep']"></label></ng-container>
+  <label *ngIf="t.tipo === 'CONTROL'">Matrícula<input class="mayus" name="matricula" [(ngModel)]="filtros['matricula']"></label>
+  <label class="crece">Empresa<app-select-buscable name="empresa" [(ngModel)]="filtros['empresa']" [opciones]="empresas" textoVacio="Todas" ariaLabel="Empresa"></app-select-buscable></label>
+  <label>Buscar por<select name="tipo_fecha" [(ngModel)]="filtros['tipo_fecha']"><option value="solicitud">Fecha de solicitud</option><option value="programada">Fecha programada</option><option value="revision">Fecha de revisión</option></select></label>
+  <label>Desde<input name="desde" type="date" [(ngModel)]="filtros['desde']"></label>
+  <label>Hasta<input name="hasta" type="date" [(ngModel)]="filtros['hasta']"></label>
+  <label>Estado<select name="estado" [(ngModel)]="filtros['estado']"><option value="">Todos</option><option value="vigentes">Vigentes</option><option value="atendidos">Atendidos</option><option value="reprogramados">Reprogramados</option><option value="anulados">Anulados</option></select></label>
+  <div class="mdt-acciones"><button type="submit" class="mdt-boton">Buscar</button><button type="button" class="mdt-boton" (click)="limpiar()">Limpiar</button></div>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!lista.filas.length" icono="clipboard-outline" titulo="No hay exámenes para mostrar" subtitulo="Registra uno nuevo o cambia los filtros."></app-empty-state>
+  <div class="mdt-tabla" *ngIf="lista.filas.length"><table>
+    <thead><tr><th>Paciente</th><th>{{ t.tipo === 'CONTROL' ? 'Matrícula' : 'Recibo / SIGEP' }}</th><th>Empresa</th><th>Solicitud</th><th>Programada</th><th class="num">Ficha</th><th>Estado</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let x of lista.filas" [class.anulado]="x.anulado">
+      <td>{{ x.nombre }}</td><td>{{ (t.tipo === 'CONTROL' ? x.matricula : x.nro_recibo) || '—' }}<small *ngIf="x.nro_sigep">SIGEP {{ x.nro_sigep }}</small></td><td>{{ x.empresa }}</td>
+      <td class="fecha">{{ x.fecha_solicitud | date:'dd/MM/yyyy' }}</td><td class="fecha">{{ x.fecha_programada | date:'dd/MM/yyyy' }}<small>{{ x.hora }}</small></td><td class="num">{{ x.ficha }}</td>
+      <td><span class="mdt-marca" [ngClass]="estado(x)[1]">{{ estado(x)[0] }}</span></td>
+      <td><a class="mdt-boton chico" [routerLink]="['/medicina-trabajo', t.ruta, x.id]" [attr.aria-label]="'Ver examen de ' + x.nombre">Ver</a></td></tr></tbody>
+  </table></div>
+  <app-mdt-paginas [lista]="lista" (ir)="irA($event)"></app-mdt-paginas>
+</ng-container>

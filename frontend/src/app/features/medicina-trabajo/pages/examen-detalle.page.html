@@ -1,0 +1,53 @@
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error && x as e">
+  <div class="mdt-cabeza"><div><h1>{{ e.nombre }}</h1><p>{{ t.nombre | titlecase }} N° {{ e.id }}</p></div>
+    <div class="mdt-acciones">
+      <a class="mdt-boton" [routerLink]="['/medicina-trabajo', t.ruta]">Volver</a>
+      <ng-container *ngIf="!e.anulado">
+        <button type="button" class="mdt-boton" *ngIf="e.laboratorio" (click)="imprimir(true, false)">Boleta de laboratorio</button>
+        <button type="button" class="mdt-boton" *ngIf="e.rayos_x" (click)="imprimir(false, true)">Boleta de rayos X</button>
+        <button type="button" class="mdt-boton" *ngIf="e.interconsulta" (click)="interconsulta()">Boleta de interconsulta</button>
+        <a class="mdt-boton" *ngIf="e.con_certificado && ctx.permisos.clinico" [routerLink]="['/medicina-trabajo/certificado', e.id]">Ver certificado</a>
+        <ng-container *ngIf="ctx.permisos.programar && !e.revisado">
+          <a class="mdt-boton" [routerLink]="['/medicina-trabajo', t.ruta, e.id, 'editar']">Editar</a>
+          <button type="button" class="mdt-boton" (click)="abrir('reprogramar')">Reprogramar</button>
+          <button type="button" class="mdt-boton peligro" *ngIf="!e.con_signos" (click)="abrir('anular')">Anular</button>
+        </ng-container>
+      </ng-container>
+      <button type="button" class="mdt-boton" *ngIf="ctx.permisos.admin" (click)="corrigiendo = !corrigiendo">Corregir datos</button>
+    </div></div>
+  <app-mdt-corregir *ngIf="corrigiendo" [persona]="e" (listo)="corrigiendo = false; $event && cargar()"></app-mdt-corregir>
+  <p class="mdt-error" *ngIf="e.anulado"><b>Anulado</b> por {{ e.anulado_por }} el {{ e.anulado_en | date:'dd/MM/yyyy HH:mm' }}. Motivo: {{ e.motivo_anulacion }}</p>
+  <p class="mdt-aviso" *ngIf="e.modificado_por && !e.anulado"><b>{{ e.reprogramado ? 'Reprogramado' : 'Modificado' }}</b>. Último cambio de {{ e.modificado_por }} el {{ e.modificado_en | date:'dd/MM/yyyy HH:mm' }}. Motivo: {{ e.motivo_cambio }}</p>
+
+  <form class="mdt-tarjeta" *ngIf="accion" (ngSubmit)="aplicar()">
+    <h2>{{ accion === 'anular' ? 'Anular trámite' : 'Reprogramar trámite' }}</h2>
+    <p class="mdt-nota">{{ accion === 'anular' ? 'El registro se conserva como anulado y su ficha queda libre. No se puede deshacer.' : 'Se asigna una ficha nueva para la fecha elegida.' }}</p><br>
+    <div class="mdt-campos">
+      <ng-container *ngIf="accion === 'reprogramar'">
+        <label>Nueva fecha programada *<input name="fecha_programada" type="date" [min]="ctx.hoy" [(ngModel)]="cambio.fecha_programada" required></label>
+        <label>Nueva fecha de revisión<input name="fecha_revision" type="date" [min]="ctx.hoy" [(ngModel)]="cambio.fecha_revision"></label>
+        <label>Nueva fecha de caducidad<input name="fecha_caducidad" type="date" [min]="ctx.hoy" [(ngModel)]="cambio.fecha_caducidad"></label>
+      </ng-container>
+      <label class="ancho">Motivo *<textarea class="mayus" name="motivo" [(ngModel)]="cambio.motivo" maxlength="300" required></textarea></label>
+      <div class="mdt-acciones ancho"><button type="submit" class="mdt-boton" [class.principal]="accion === 'reprogramar'" [class.peligro]="accion === 'anular'" [disabled]="guardando">{{ accion === 'anular' ? 'Anular trámite' : 'Reprogramar' }}</button>
+        <button type="button" class="mdt-boton" (click)="accion = null">Cancelar</button></div>
+    </div>
+  </form>
+
+  <section class="mdt-tarjeta"><h2>Cita</h2><dl class="mdt-datos">
+    <div><dt>Ficha</dt><dd>{{ e.ficha }}</dd></div><div><dt>Hora</dt><dd>{{ e.hora }}</dd></div><div><dt>Fecha programada</dt><dd>{{ e.fecha_programada | date:'dd/MM/yyyy' }}</dd></div>
+    <div><dt>Revisión médica</dt><dd>{{ (e.fecha_revision | date:'dd/MM/yyyy') || '—' }}</dd></div><div><dt>Caducidad</dt><dd>{{ (e.fecha_caducidad | date:'dd/MM/yyyy') || '—' }}</dd></div>
+    <div *ngIf="e.atencion as a"><dt>Ficha con el médico</dt><dd>{{ a.ficha }}, {{ a.medico }}, {{ a.fecha | date:'dd/MM/yyyy' }}</dd></div>
+    <div><dt>Exámenes requeridos</dt><dd>{{ e.laboratorio && e.rayos_x ? 'Laboratorio y rayos X' : e.laboratorio ? 'Laboratorio' : e.rayos_x ? 'Rayos X' : 'Ninguno' }}</dd></div>
+    <ng-container *ngIf="t.tipo === 'CONTROL'"><div *ngIf="e.laboratorio"><dt>Análisis</dt><dd>{{ pedidos }}</dd></div><div *ngIf="e.interconsulta"><dt>Interconsulta</dt><dd>{{ e.especialidad }}</dd></div></ng-container></dl></section>
+  <section class="mdt-tarjeta"><h2>Paciente</h2><dl class="mdt-datos">
+    <div><dt>Sexo</dt><dd>{{ e.sexo === 'F' ? 'Femenino' : 'Masculino' }}</dd></div><div><dt>Nacimiento</dt><dd>{{ e.fecha_nacimiento | date:'dd/MM/yyyy' }} ({{ e.edad }} años)</dd></div>
+    <div *ngIf="e.posible_embarazo"><dt>Embarazo</dt><dd>Posible embarazo</dd></div><div><dt>Teléfono</dt><dd>{{ e.telefono || '—' }}</dd></div>
+    <div *ngIf="e.matricula"><dt>Matrícula</dt><dd>{{ e.matricula }}</dd></div><div *ngIf="e.nro_historia"><dt>Historia clínica</dt><dd>{{ e.nro_historia }}</dd></div><div *ngIf="e.grupo_sanguineo"><dt>Grupo sanguíneo</dt><dd>{{ e.grupo_sanguineo }}</dd></div></dl></section>
+  <section class="mdt-tarjeta"><h2>Empresa y solicitud</h2><dl class="mdt-datos">
+    <div><dt>Empresa</dt><dd>{{ e.empresa }}</dd></div><div *ngIf="e.fecha_ingreso"><dt>Fecha de ingreso</dt><dd>{{ e.fecha_ingreso | date:'dd/MM/yyyy' }}</dd></div><div><dt>Teléfono del encargado</dt><dd>{{ e.telefono_encargado || '—' }}</dd></div>
+    <ng-container *ngIf="t.tipo !== 'CONTROL'"><div><dt>Nro. recibo</dt><dd>{{ e.nro_recibo || '—' }}</dd></div><div><dt>Nro. SIGEP</dt><dd>{{ e.nro_sigep || '—' }}</dd></div></ng-container><div><dt>Fecha de solicitud</dt><dd>{{ e.fecha_solicitud | date:'dd/MM/yyyy' }}</dd></div>
+    <div><dt>Registrado por</dt><dd>{{ e.creado_por }}</dd></div><div *ngIf="e.observaciones"><dt>Observaciones</dt><dd>{{ e.observaciones }}</dd></div></dl></section>
+</ng-container>

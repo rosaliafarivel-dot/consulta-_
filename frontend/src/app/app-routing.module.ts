@@ -51,6 +51,7 @@ const routes: Routes = [
       { path: 'almacenes', loadChildren: () => import('./features/almacenes/almacenes.module').then(m => m.AlmacenesModule) },
       { path: 'almacen-medicamentos', loadChildren: () => import('./features/almacen-medicamentos/almacen-medicamentos.module').then(m => m.AlmacenMedicamentosModule) },
       { path: 'almacenes-prueba', loadChildren: () => import('./features/almacenes-prueba/almacenes-prueba.module').then(m => m.AlmacenesPruebaModule) },
+      { path: 'medicina-trabajo', loadChildren: () => import('./features/medicina-trabajo/medicina-trabajo.module').then(m => m.MedicinaTrabajoModule) },
       { path: 'cotizaciones', loadChildren: () => import('./features/cotizaciones/cotizaciones.module').then(m => m.CotizacionesModule) },
       { path: 'inventario-institucional', loadChildren: () => import('./features/inventario-institucional/inventario-institucional.module').then(m => m.InventarioInstitucionalModule) },
       { path: 'personal-salud', loadChildren: () => import('./features/personal-salud/personal-salud.module').then(m => m.PersonalSaludModule) },

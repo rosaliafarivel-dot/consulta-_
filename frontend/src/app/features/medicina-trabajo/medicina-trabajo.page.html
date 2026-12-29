@@ -1,0 +1,16 @@
+<ion-content>
+  <div class="mdt" *ngIf="contexto$ | async as c; else espera">
+    <app-empty-state *ngIf="!c.permisos.ver" icono="lock-closed-outline" titulo="No tienes una función de Medicina del Trabajo en esta sede"
+      [subtitulo]="'Entraste con ' + sede + '. Si trabajas en otra, cierra sesión y elígela al entrar. Si es esta, pide a un administrador que te asigne la función.'"></app-empty-state>
+    <app-empty-state *ngIf="c.permisos.ver && sinPermiso(c)" icono="lock-closed-outline" titulo="Tu función no usa esta sección"
+      subtitulo="Elige otra opción del menú."></app-empty-state>
+    <router-outlet *ngIf="c.permisos.ver && !sinPermiso(c)"></router-outlet>
+  </div>
+  <ng-template #espera>
+    <app-loading-state *ngIf="!error" texto="Abriendo Medicina del Trabajo…"></app-loading-state>
+    <div class="mdt" *ngIf="error">
+      <app-empty-state icono="alert-circle-outline" titulo="No se pudo abrir el módulo" [subtitulo]="error"></app-empty-state>
+      <p class="mdt-centro"><button type="button" class="mdt-boton" (click)="iniciar()">Reintentar</button></p>
+    </div>
+  </ng-template>
+</ion-content>

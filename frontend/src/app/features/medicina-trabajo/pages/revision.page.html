@@ -1,0 +1,15 @@
+<div class="mdt-cabeza"><div><h1>Revisión médica</h1><p>{{ grupos.medico || 'Todos los médicos' }}, {{ ctx.hoy | date:'dd/MM/yyyy' }}.</p></div><button type="button" class="mdt-boton" (click)="cargar()">Actualizar</button></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-mdt-pestanas [opciones]="[['espera', 'Por atender', grupos.espera.length], ['atendidos', 'Atendidos', grupos.atendidos.length], ['ausentes', 'No se presentaron', grupos.ausentes.length]]" [(activa)]="grupo"></app-mdt-pestanas>
+  <p class="mdt-nota" *ngIf="grupo === 'espera' && grupos.sin_signos">{{ grupos.sin_signos }} con ficha esperan que enfermería tome sus signos vitales.</p><br *ngIf="grupo === 'espera' && grupos.sin_signos">
+  <app-empty-state *ngIf="!grupos[grupo].length" icono="medkit-outline" titulo="No hay pacientes en esta lista"></app-empty-state>
+  <div class="mdt-tabla" *ngIf="grupos[grupo].length"><table>
+    <thead><tr><th class="num">Ficha</th><th>Paciente</th><th>Examen</th><th *ngIf="!grupos.medico">Médico</th><th>Laboratorio</th><th>Rayos X</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let t of grupos[grupo]"><td class="num">{{ t.ficha }}{{ t.ultima_ficha !== t.ficha ? '-' + t.ultima_ficha : '' }}</td><td>{{ t.paciente.nombre }}<small>{{ t.paciente.edad }} años, {{ t.paciente.empresa }}</small></td><td>{{ t.paciente.tipo_texto }}</td><td *ngIf="!grupos.medico">{{ t.medico }}</td>
+      <td><span class="mdt-marca" [ngClass]="tono(t.estado_laboratorio)">{{ t.estado_laboratorio | titlecase }}</span></td><td><span class="mdt-marca" [ngClass]="tono(t.estado_rayos_x)">{{ t.estado_rayos_x | titlecase }}</span></td>
+      <td class="mdt-acciones"><a class="mdt-boton chico" *ngIf="t.signos" [class.principal]="!t.completado" [routerLink]="['/medicina-trabajo/certificado', t.paciente.id]">{{ t.paciente.tipo === 'INCAP' ? 'Revisión' : 'Certificado' }}</a>
+        <button type="button" class="mdt-boton chico" *ngIf="grupo !== 'ausentes'" [disabled]="guardando" (click)="atendido(t)">{{ t.completado ? 'Quitar atendido' : 'Marcar atendido' }}</button></td></tr></tbody>
+  </table></div>
+</ng-container>

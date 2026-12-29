@@ -79,3 +79,23 @@ describe('SelectBuscable: selección de entidad empleadora', () => {
     expect(fixture.componentInstance.valor).toBe('2');
   });
 });
+
+describe('SelectBuscable: búsqueda por palabras', () => {
+  const etiquetas = (porPalabras: boolean, texto: string) => {
+    const c = new SelectBuscableComponent({ detectChanges() {}, markForCheck() {} } as any);
+    c.porPalabras = porPalabras;
+    c.opciones = ['A04 — Otras infecciones intestinales', 'B35.3 — Tiña del pie', 'E11.2 — Diabetes tipo 2 con complicaciones renales'].map((etiqueta, valor) => ({ valor, etiqueta }));
+    c.alEscribir(texto);
+    return c.visibles.map(o => o.etiqueta.split(' ')[0]);
+  };
+
+  it('muestra primero las palabras que empiezan con lo escrito', () => expect(etiquetas(true, 'tiña')).toEqual(['B35.3', 'A04']));
+  it('encuentra palabras separadas y códigos', () => {
+    expect(etiquetas(true, 'diabetes renal')).toEqual(['E11.2']);
+    expect(etiquetas(true, 'b35.3')).toEqual(['B35.3']);
+  });
+  it('sin activarla, la búsqueda sigue igual que antes', () => {
+    expect(etiquetas(false, 'tiña')).toEqual(['A04', 'B35.3']);
+    expect(etiquetas(false, 'diabetes renal')).toEqual([]);
+  });
+});
