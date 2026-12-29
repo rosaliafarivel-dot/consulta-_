@@ -1,0 +1,246 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <div class="back-link" routerLink="/reserva-fichas/planificacion">
+        <ion-icon name="chevron-back"></ion-icon> Volver a Horarios y cupos
+      </div>
+      <h1 class="page-titulo">Carga masiva (Excel)</h1>
+      <p class="page-subtitulo">Descargue plantillas oficiales con catálogos reales, valide y cargue sin conflictos.</p>
+    </div>
+  </div>
+
+  <ion-segment [value]="tab" (ionChange)="cambiarTab($event.detail.value)" class="segmento-tabs">
+    <ion-segment-button value="medicos-consultorios">
+      <ion-label>1. Consultorios y Médicos</ion-label>
+    </ion-segment-button>
+    <ion-segment-button value="horarios">
+      <ion-label>2. Horarios (Médicos y Consultorios)</ion-label>
+    </ion-segment-button>
+  </ion-segment>
+
+  <section class="panel-carga" *ngIf="tab === 'medicos-consultorios'">
+    <h2>Consultorios y Médicos</h2>
+    <p class="nota">
+      Incluye hojas <strong>Consultorios</strong>, <strong>Medicos</strong>, <strong>Instrucciones</strong> y catálogos internos ocultos.
+      Permite consultorios compartidos y realiza <em>upsert</em> (crea nuevos o actualiza existentes en su sede).
+    </p>
+    <div class="acciones-fila">
+      <ion-button fill="outline" [disabled]="descargando" (click)="descargarPlantilla('medicos-consultorios')">
+        <ion-icon slot="start" name="download-outline"></ion-icon>
+        Descargar plantilla Excel (.xlsx)
+      </ion-button>
+      <label class="selector-archivo">
+        <input type="file" accept=".xlsx,.xlsm" (change)="seleccionarArchivo('medicos-consultorios', $event)" />
+        <span>{{ archivoMc ? archivoMc.name : 'Seleccionar archivo .xlsx / .xlsm' }}</span>
+      </label>
+      <ion-button [disabled]="!archivoMc || cargando" (click)="validar('medicos-consultorios')">
+        <ion-icon slot="start" name="checkmark-circle-outline"></ion-icon>
+        Validar archivo
+      </ion-button>
+    </div>
+  </section>
+
+  <section class="panel-carga" *ngIf="tab === 'horarios'">
+    <h2>Horarios de Médicos y Consultorios</h2>
+    <p class="nota">
+      Un mismo consultorio puede compartirse entre distintas especialidades el mismo día siempre que los horarios <strong>no se solapen</strong>.
+      Se validan choques de consultorio, choques de médico, desglose de fichas (presenciales y virtuales) y rangos de fechas/horas.
+    </p>
+    <div class="acciones-fila">
+      <ion-button fill="outline" [disabled]="descargando" (click)="descargarPlantilla('horarios')">
+        <ion-icon slot="start" name="download-outline"></ion-icon>
+        Descargar plantilla Excel (.xlsx)
+      </ion-button>
+      <label class="selector-archivo">
+        <input type="file" accept=".xlsx,.xlsm" (change)="seleccionarArchivo('horarios', $event)" />
+        <span>{{ archivoHor ? archivoHor.name : 'Seleccionar archivo .xlsx / .xlsm' }}</span>
+      </label>
+      <ion-button [disabled]="!archivoHor || cargando" (click)="validar('horarios')">
+        <ion-icon slot="start" name="checkmark-circle-outline"></ion-icon>
+        Validar archivo
+      </ion-button>
+    </div>
+  </section>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner>
+    <p>Procesando archivo Excel...</p>
+  </div>
+
+  <!-- Vista Previa Tab 1: Dos tablas independientes (CONSULTORIOS y MÉDICOS) -->
+  <ng-container *ngIf="tab === 'medicos-consultorios' && previewMc as p">
+    <section class="tarjeta-tabla" *ngIf="filasConsultorios.length > 0">
+      <div class="tarjeta-header">
+        <h3>CONSULTORIOS</h3>
+        <span class="badge-conteo">{{ filasConsultorios.length }} fila(s)</span>
+      </div>
+      <div class="tabla-scroll">
+        <table class="tabla-preview">
+          <thead>
+            <tr>
+              <th class="col-nowrap">ESTADO</th>
+              <th>NÚMERO DE CONSULTORIO</th>
+              <th>NOMBRE / ESPECIALIDAD</th>
+              <th class="col-nowrap col-center">COMPARTIDO</th>
+              <th>MOTIVO / OBSERVACIÓN</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let f of filasConsultorios" [class.fila-error]="f.estado === 'ERROR'">
+              <td class="col-nowrap">
+                <ion-badge [color]="f.estado === 'OK' ? 'success' : 'danger'">
+                  {{ f.estado === 'OK' ? 'VÁLIDO' : 'ERROR' }}
+                </ion-badge>
+              </td>
+              <td><strong>{{ f.clave }}</strong></td>
+              <td>{{ nombreConsultorio(f) }}</td>
+              <td class="col-nowrap col-center">
+                <ion-badge [color]="esCompartido(f) === 'SI' ? 'tertiary' : 'medium'">
+                  {{ esCompartido(f) }}
+                </ion-badge>
+              </td>
+              <td>
+                <span *ngIf="f.errores.length === 0" class="txt-ok">Sin conflictos</span>
+                <ul *ngIf="f.errores.length > 0" class="lista-errores">
+                  <li *ngFor="let e of f.errores">Fila {{ f.fila }}: {{ e }}</li>
+                </ul>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="tarjeta-tabla" *ngIf="filasMedicos.length > 0">
+      <div class="tarjeta-header">
+        <h3>MÉDICOS</h3>
+        <span class="badge-conteo">{{ filasMedicos.length }} fila(s)</span>
+      </div>
+      <div class="tabla-scroll">
+        <table class="tabla-preview">
+          <thead>
+            <tr>
+              <th class="col-nowrap">ESTADO</th>
+              <th>CI / DOCUMENTO</th>
+              <th>MÉDICO</th>
+              <th>ESPECIALIDAD</th>
+              <th class="col-nowrap col-center">EXTRANJERO</th>
+              <th>MOTIVO / OBSERVACIÓN</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let f of filasMedicos" [class.fila-error]="f.estado === 'ERROR'">
+              <td class="col-nowrap">
+                <ion-badge [color]="f.estado === 'OK' ? 'success' : 'danger'">
+                  {{ f.estado === 'OK' ? 'VÁLIDO' : 'ERROR' }}
+                </ion-badge>
+              </td>
+              <td><strong>{{ f.clave }}</strong></td>
+              <td>{{ nombreMedico(f) }}</td>
+              <td>{{ especialidadMedico(f) }}</td>
+              <td class="col-nowrap col-center">
+                <ion-badge [color]="extranjeroMedico(f) === 'SI' ? 'warning' : 'medium'">
+                  {{ extranjeroMedico(f) }}
+                </ion-badge>
+              </td>
+              <td>
+                <span *ngIf="f.errores.length === 0" class="txt-ok">Sin conflictos</span>
+                <ul *ngIf="f.errores.length > 0" class="lista-errores">
+                  <li *ngFor="let e of f.errores">Fila {{ f.fila }}: {{ e }}</li>
+                </ul>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+
+  <!-- Vista Previa Tab 2: HORARIOS -->
+  <section class="tarjeta-tabla" *ngIf="tab === 'horarios' && previewHor && filasHorarios.length > 0">
+    <div class="tarjeta-header">
+      <h3>HORARIOS</h3>
+      <span class="badge-conteo">{{ filasHorarios.length }} fila(s)</span>
+    </div>
+    <div class="tabla-scroll">
+      <table class="tabla-preview">
+        <thead>
+          <tr>
+            <th class="col-nowrap">ESTADO</th>
+            <th>NÚMERO DE CONSULTORIO / CI</th>
+            <th>DETALLE</th>
+            <th class="col-nowrap">PRESENCIALES</th>
+            <th class="col-nowrap">VIRTUALES</th>
+            <th class="col-nowrap">TOTAL</th>
+            <th>MOTIVO / OBSERVACIÓN</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let f of filasHorarios" [class.fila-error]="f.estado === 'ERROR'">
+            <td class="col-nowrap">
+              <ion-badge [color]="f.estado === 'OK' ? 'success' : 'danger'">
+                {{ f.estado === 'OK' ? 'VÁLIDO' : 'ERROR' }}
+              </ion-badge>
+            </td>
+            <td><strong>{{ f.clave }}</strong></td>
+            <td>{{ f.detalle }}</td>
+            <td class="col-nowrap">{{ f.presenciales ?? '—' }}</td>
+            <td class="col-nowrap">{{ f.virtuales ?? '—' }}</td>
+            <td class="col-nowrap"><strong>{{ f.cuposMax ?? '—' }}</strong></td>
+            <td>
+              <span *ngIf="f.errores.length === 0" class="txt-ok">Sin conflictos</span>
+              <ul *ngIf="f.errores.length > 0" class="lista-errores">
+                <li *ngFor="let e of f.errores">Fila {{ f.fila }}: {{ e }}</li>
+              </ul>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Barra de resumen consolidado al pie -->
+  <section class="panel-resumen-pie" *ngIf="previewActual as p">
+    <div class="resumen-grid">
+      <div class="stat-box">
+        <span class="stat-val">{{ p.resumen.total }}</span>
+        <span class="stat-lbl">Total filas</span>
+      </div>
+      <div class="stat-box stat-ok">
+        <span class="stat-val">{{ p.resumen.validas }}</span>
+        <span class="stat-lbl">Válidas</span>
+      </div>
+      <div class="stat-box stat-err">
+        <span class="stat-val">{{ p.resumen.errores }}</span>
+        <span class="stat-lbl">Con error</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val">{{ p.resumen.nuevos }}</span>
+        <span class="stat-lbl">Nuevos</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val">{{ p.resumen.actualizaciones }}</span>
+        <span class="stat-lbl">Actualizaciones</span>
+      </div>
+    </div>
+
+    <div class="barra-confirmar">
+      <span *ngIf="p.aplicado" class="msg-aplicado">
+        <ion-icon name="checkmark-done-outline"></ion-icon>
+        Carga aplicada en base de datos{{ p.bloquesCreados ? ' (' + p.bloquesCreados + ' bloques creados)' : '' }}.
+      </span>
+      <span *ngIf="!p.aplicado && p.resumen.errores > 0" class="msg-error">
+        Corrija los errores marcados en rojo y vuelva a validar para habilitar la importación.
+      </span>
+      <div class="botones-pie">
+        <ion-button fill="outline" color="medium" [disabled]="cargando" (click)="cancelarPreview()">
+          Cancelar
+        </ion-button>
+        <ion-button color="success" [disabled]="!puedeImportar" (click)="confirmarImportacion(tab)">
+          <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
+          Confirmar e Importar
+        </ion-button>
+      </div>
+    </div>
+  </section>
+</ion-content>

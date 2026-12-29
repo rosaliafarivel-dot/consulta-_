@@ -160,9 +160,11 @@ export class ModuloService {
           }
           return item;
         });
-        // Enfermería puede operar la pantalla aunque no tenga acceso a la agenda.
+        // Pantalla de llamado (TV) vive en Consulta Externa (/consulta-externa/llamados).
         const llamados = fichaje.find(m => m.mns_ruta === '/fichaje/llamados');
-        if (llamados && !propios.some(m => m.mdl_ruta === '/reserva-fichas')) secciones.push(llamados);
+        if (llamados && !secciones.some(m => m.mns_ruta === '/consulta-externa/llamados')) {
+          secciones.push({ ...llamados, mns_ruta: '/consulta-externa/llamados' });
+        }
         return secciones;
       }));
     }
@@ -184,8 +186,6 @@ export class ModuloService {
       }
       const profesionales = buscar('profesionales');
       if (profesionales) config.push(profesionales);
-      const llamados = buscar('llamados');
-      if (llamados) agenda.push(llamados);
       const agrupar = (items: ItemMenu[], grupo: string) => items.map(m => ({ ...m, mns_grupo: grupo }));
       return [...agrupar(agenda, 'Reservas'),
         ...agrupar(config, 'Configuración'), ...agrupar(reportes, 'Seguimiento')];

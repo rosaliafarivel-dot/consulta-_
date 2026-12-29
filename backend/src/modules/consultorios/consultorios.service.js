@@ -1,5 +1,9 @@
 const prisma = require('../../config/prisma-client');
 
+function mayus(v) {
+  return typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').toUpperCase() : v;
+}
+
 async function listar({ especialidadId } = {}) {
   const where = especialidadId ? { especialidadId: Number(especialidadId) } : {};
   const registros = await prisma.consultorio.findMany({ where, orderBy: { id: 'asc' } });
@@ -9,11 +13,11 @@ async function listar({ especialidadId } = {}) {
 async function crear(datos) {
   const registro = await prisma.consultorio.create({
     data: {
-      nombre: datos.cns_nombre,
+      nombre: mayus(datos.cns_nombre),
       establecimientoId: Number(datos.cns_establecimiento_id) || 1,
       especialidadId: Number(datos.cns_especialidad_id),
       piso: Number(datos.cns_piso) || 1,
-      numero: datos.cns_numero,
+      numero: mayus(datos.cns_numero),
       activo: datos.cns_activo ?? true,
     },
   });
@@ -29,10 +33,10 @@ async function actualizar(id, datos) {
   const registro = await prisma.consultorio.update({
     where: { id: Number(id) },
     data: {
-      nombre: datos.cns_nombre ?? actual.nombre,
+      nombre: datos.cns_nombre !== undefined ? mayus(datos.cns_nombre) : actual.nombre,
       especialidadId: datos.cns_especialidad_id != null ? Number(datos.cns_especialidad_id) : actual.especialidadId,
       piso: datos.cns_piso != null ? Number(datos.cns_piso) : actual.piso,
-      numero: datos.cns_numero ?? actual.numero,
+      numero: datos.cns_numero !== undefined ? mayus(datos.cns_numero) : actual.numero,
       activo: datos.cns_activo !== undefined ? Boolean(datos.cns_activo) : actual.activo,
     },
   });

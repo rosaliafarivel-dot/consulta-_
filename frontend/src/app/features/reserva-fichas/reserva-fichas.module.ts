@@ -12,6 +12,7 @@ import { AusenciasPage } from './ausencias/ausencias.page';
 import { IndicadoresPage } from './indicadores/indicadores.page';
 import { CalendarioPage } from './calendario/calendario.page';
 import { ReporteCitasPage } from './reporte-citas/reporte-citas.page';
+import { ImportacionReservaPage } from './importacion/importacion.page';
 
 const routes: Routes = [
   {
@@ -28,6 +29,7 @@ const routes: Routes = [
       { path: 'consultorios', component: ConsultoriosPage },
       { path: 'ausencias', component: AusenciasPage },
       { path: 'indicadores', component: IndicadoresPage },
+      { path: 'importacion', component: ImportacionReservaPage },
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: '**', redirectTo: 'dashboard' }
     ]
@@ -38,7 +40,7 @@ const routes: Routes = [
   declarations: [
     ReservaFichasPage, DashboardPage,
     NuevaReservaPage, PlanificacionPage, AgendaPage, EspecialidadesPage, ConsultoriosPage, AusenciasPage,
-    IndicadoresPage, CalendarioPage, ReporteCitasPage
+    IndicadoresPage, CalendarioPage, ReporteCitasPage, ImportacionReservaPage
   ],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })

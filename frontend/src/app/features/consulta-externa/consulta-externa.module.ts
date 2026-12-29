@@ -12,6 +12,7 @@ import { RecursosConsultaPage } from './recursos/recursos.page';
 import { CeLaboratorioPage } from './laboratorio/laboratorio.page';
 
 import { ColaSignosPage, ColaConsultoriosPage } from '../fichaje/cola-fichaje.page';
+import { LlamadosPage } from '../fichaje/llamados.page';
 import { fichajeGuard, fichajePacienteGuard } from '../fichaje/fichaje.guard';
 
 const routes: Routes = [
@@ -40,6 +41,7 @@ const routes: Routes = [
       { path: 'interconsultas', component: InterconsultasPage },
       { path: 'recursos',       component: RecursosConsultaPage },
       { path: 'laboratorio',    component: CeLaboratorioPage },
+      { path: 'llamados',       component: LlamadosPage },
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: '**', redirectTo: 'dashboard' }
     ]
@@ -50,7 +52,7 @@ const routes: Routes = [
   declarations: [
     ConsultaExternaPage, DashboardPage, ColaSignosPage, ColaConsultoriosPage,
     AdmisionPage, SignosVitalesPage, ConsultaPage, PrescripcionPage,
-    InterconsultasPage, RecursosConsultaPage, CeLaboratorioPage
+    InterconsultasPage, RecursosConsultaPage, CeLaboratorioPage, LlamadosPage
   ],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })

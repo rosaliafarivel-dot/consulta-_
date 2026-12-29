@@ -20,6 +20,10 @@
       <ion-button *ngIf="enFichaje" fill="outline" routerLink="/fichaje/horarios/solicitudes">
         Solicitudes extraordinarias
       </ion-button>
+      <ion-button fill="outline" routerLink="/reserva-fichas/importacion">
+        <ion-icon slot="start" name="cloud-upload-outline" aria-hidden="true"></ion-icon>
+        Carga masiva (Excel)
+      </ion-button>
       <ion-button fill="outline" (click)="cargar(); consultarDisponibilidad()">
         <ion-icon slot="start" name="refresh-outline" aria-hidden="true"></ion-icon>Actualizar
       </ion-button>

@@ -1,7 +1,6 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { SharedModule } from '../../shared/shared.module';
-import { LlamadosPage } from './llamados.page';
 import { CuposExtraPage } from './cupos-extra.page';
 import { fichajeGuard } from './fichaje.guard';
 import { AgendaPage } from '../reserva-fichas/agenda/agenda.page';
@@ -30,14 +29,14 @@ const routes: Routes = [{
     { path: 'horarios', component: PlanificacionPage },
     { path: 'horarios/ausencias', component: AusenciasPage },
     { path: 'horarios/solicitudes', component: CuposExtraPage, data: { coordinacion: true } },
-    { path: 'llamados', component: LlamadosPage },
+    { path: 'llamados', redirectTo: '/consulta-externa/llamados', pathMatch: 'full' },
     { path: '', redirectTo: 'turnos', pathMatch: 'full' },
     { path: '**', redirectTo: 'turnos' }
   ]
 }];
 
 @NgModule({
-  declarations: [LlamadosPage, CuposExtraPage],
+  declarations: [CuposExtraPage],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })
 export class FichajeModule {}

@@ -276,7 +276,7 @@ export class DashboardPage implements OnDestroy {
   }
 
   abrirPantallaTv(): void {
-    window.open('/fichaje/llamados', '_blank', 'noopener');
+    window.open('/consulta-externa/llamados', '_blank', 'noopener');
   }
 
   llamarEnTv(fila: FilaWorklist): void {

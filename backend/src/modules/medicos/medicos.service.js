@@ -26,17 +26,17 @@ async function actualizar(id, datos) {
 
 function datosDesdeEntrada(d, parcial = false) {
   const data = {};
-  const mayusculas = valor => typeof valor === 'string' ? valor.trim().toUpperCase() : valor;
+  const mayusculas = valor => typeof valor === 'string' ? valor.trim().replace(/\s+/g, ' ').toUpperCase() : valor;
   const set = (campo, valor) => { if (!parcial || valor !== undefined) data[campo] = valor; };
-  if (d.mdc_ci !== undefined) set('ci', d.mdc_ci);
+  if (d.mdc_ci !== undefined) set('ci', mayusculas(d.mdc_ci));
   if (d.mdc_nombre !== undefined) set('nombre', mayusculas(d.mdc_nombre));
   if (d.mdc_apellido_paterno !== undefined) set('apellidoPaterno', mayusculas(d.mdc_apellido_paterno));
   if (d.mdc_apellido_materno !== undefined) set('apellidoMaterno', mayusculas(d.mdc_apellido_materno));
   if (d.mdc_registro_profesional !== undefined) set('registroProfesional', mayusculas(d.mdc_registro_profesional));
   if (d.mdc_especialidad_id !== undefined) set('especialidadId', d.mdc_especialidad_id);
   if (d.mdc_establecimiento_id !== undefined) set('establecimientoId', d.mdc_establecimiento_id);
-  if (d.mdc_telefono !== undefined) set('telefono', d.mdc_telefono);
-  if (d.mdc_email !== undefined) set('email', d.mdc_email);
+  if (d.mdc_telefono !== undefined) set('telefono', typeof d.mdc_telefono === 'string' ? d.mdc_telefono.trim() : d.mdc_telefono);
+  if (d.mdc_email !== undefined) set('email', typeof d.mdc_email === 'string' ? d.mdc_email.trim().toLowerCase() : d.mdc_email);
   if (d.mdc_usuario_id !== undefined) set('usuarioId', d.mdc_usuario_id || null);
   if (d.mdc_estado !== undefined) set('estado', d.mdc_estado);
   if (d.mdc_costo_hora !== undefined) set('costoHora', d.mdc_costo_hora || null);
