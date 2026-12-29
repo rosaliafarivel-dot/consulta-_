@@ -1,7 +1,8 @@
 import { especialidadesUnicas, mismaEspecialidad } from '../../../core/utils/especialidades.util';
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { combineLatest, forkJoin, of } from 'rxjs';
+import { Subject, combineLatest, forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { Diagnostico } from '../../../core/models/clinico.model';
 import { Especialidad, Consultorio } from '../../../core/models/medico.model';
@@ -9,6 +10,7 @@ import { Paciente } from '../../../core/models/persona.model';
 import { Reserva } from '../../../core/models/reserva.model';
 import { ClinicoService, Medicamento } from '../../../core/services/clinico.service';
 import { PrescripcionService } from '../../../core/services/prescripcion.service';
+import { ConsultaExternaService } from '../../../core/services/consulta-externa.service';
 import { PacienteContextoService, PacienteContexto } from '../../../core/services/paciente-contexto.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { MedicoService } from '../../../core/services/medico.service';
@@ -75,6 +77,12 @@ export class PrescripcionPage implements OnInit {
 
   readonly frecuencias = ['Cada 4 horas', 'Cada 6 horas', 'Cada 8 horas', 'Cada 12 horas', 'Una vez al día', 'Dos veces al día', 'Tres veces al día'];
   readonly duraciones = ['3 días', '5 días', '7 días', '10 días', '14 días', '21 días', '30 días', 'Indefinido'];
+  // [PREVIEW cbc7d79] Vías de administración y estado reactivo (aditivo)
+  readonly viasAdministracion = ['Oral', 'Sublingual', 'Intramuscular', 'Intravenosa', 'Subcutánea', 'Tópica', 'Inhalatoria', 'Oftálmica', 'Ótica', 'Rectal'];
+  private pacienteContextoClave: string | null = null;
+  private catalogosCargados = false;
+  private readonly recargarLista$ = new Subject<void>();
+  private readonly destroyRef = inject(DestroyRef);
 
   paciente: PacienteContexto | null = null;
 
@@ -102,8 +110,23 @@ export class PrescripcionPage implements OnInit {
     private medicoService: MedicoService,
     private padron: PadronService,
     private reservaService: ReservaService,
+    private consultaExternaSrv: ConsultaExternaService,
+    private sanitizer: DomSanitizer,
     private router: Router
   ) {}
+
+  protected sincronizarVistaInicial(): void {
+    const ctx = this.pacienteContexto.pacienteActual;
+    const claveActual = ctx ? `${ctx.id}-${ctx.reservaId ?? 'sin'}` : null;
+    if (claveActual !== this.pacienteContextoClave) {
+      this.pacienteContextoClave = claveActual;
+      this.paciente = ctx;
+      this.vista = ctx ? 'formulario' : 'listado';
+    }
+    if (!this.catalogosCargados && this.especialidades.length > 0) {
+      this.catalogosCargados = true;
+    }
+  }
 
   ngOnInit(): void {
     this.paciente = this.pacienteContexto.pacienteActual;

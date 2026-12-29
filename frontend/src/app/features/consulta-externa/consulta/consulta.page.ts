@@ -1,8 +1,8 @@
 import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { FichajeService } from '../../fichaje/fichaje.service';
 import { Router } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { Subject, forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap, take } from 'rxjs/operators';
 import { Diagnostico } from '../../../core/models/clinico.model';
 import { Especialidad, Consultorio } from '../../../core/models/medico.model';
@@ -17,6 +17,9 @@ import { PacienteContextoService, PacienteContexto } from '../../../core/service
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { MedicoService } from '../../../core/services/medico.service';
+import { PrescripcionService } from '../../../core/services/prescripcion.service';
+import { LaboratorioService } from '../../../core/services/laboratorio.service';
+import { ConsultaExternaService } from '../../../core/services/consulta-externa.service';
 import { FichaEspecialidadService } from '../../../core/services/ficha-especialidad.service';
 import {
   DatosFicha, FichaGinecologica, FichaObstetrica, FichaOdontologica,
@@ -52,6 +55,10 @@ export class ConsultaPage implements OnInit {
   procesandoVoz = false;
   camposFaltantes: string[] = [];
   private readonly fichaje = inject(FichajeService);
+  private readonly destroyRef = inject(DestroyRef);
+  private catalogosCargados = false;
+  private pacienteContextoClave: string | null = null;
+  private readonly recargarLista$ = new Subject<void>();
   guardandoFichaje = false;
   cargandoBorrador = false;
 
@@ -118,8 +125,25 @@ export class ConsultaPage implements OnInit {
     private fichas: FichaEspecialidadService,
     private datos: DataService,
     private vacunacion: VacunacionService,
+    private prescripcionService: PrescripcionService,
+    private labService: LaboratorioService,
+    private consultaExternaSrv: ConsultaExternaService,
     private router: Router
   ) {}
+
+  // [PREVIEW cbc7d79] Sincronización de vista inicial (aditivo)
+  protected sincronizarVistaInicial(): void {
+    const ctx = this.pacienteContexto.pacienteActual;
+    const claveActual = ctx ? `${ctx.id}-${ctx.reservaId ?? 'sin'}` : null;
+    if (claveActual !== this.pacienteContextoClave) {
+      this.pacienteContextoClave = claveActual;
+      this.paciente = ctx;
+      this.vista = ctx ? 'formulario' : 'listado';
+    }
+    if (!this.catalogosCargados && this.especialidades.length > 0) {
+      this.catalogosCargados = true;
+    }
+  }
 
   ngOnInit(): void {
     this.medicoService.listarEspecialidades().pipe(take(1)).subscribe(lista => {

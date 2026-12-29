@@ -1,5 +1,7 @@
 import { especialidadesUnicas, mismaEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+import { ActivatedRoute, Router } from '@angular/router';
 import { combineLatest, forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { Especialidad, Consultorio } from '../../../core/models/medico.model';
@@ -8,6 +10,8 @@ import { Paciente } from '../../../core/models/persona.model';
 import { Reserva } from '../../../core/models/reserva.model';
 import { MedicoService } from '../../../core/services/medico.service';
 import { InterconsultaService } from '../../../core/services/interconsulta.service';
+import { ClinicoService } from '../../../core/services/clinico.service';
+import { ConsultaExternaService } from '../../../core/services/consulta-externa.service';
 import { PacienteContextoService, PacienteContexto } from '../../../core/services/paciente-contexto.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { ReservaService } from '../../../core/services/reserva.service';
@@ -53,15 +57,75 @@ export class InterconsultasPage implements OnInit {
   cargandoPacientes = false;
   private consultoriosMapa = new Map<number, Consultorio>();
 
+  // [PREVIEW cbc7d79] Motivos normativos, chips y visor PDF DM-11 (aditivo)
+  readonly motivosNormativos = [
+    'Especialidad no disponible en el establecimiento',
+    'Estudios complementarios de mayor complejidad',
+    'Valoración por especialista / interconsulta',
+    'Tratamiento especializado o procedimiento'
+  ];
+  readonly chipsDocumentos = [
+    'Carnet de Identidad vigente',
+    'Formulario DM-11',
+    'Resumen clínico / SOAP',
+    'Resultados de laboratorio'
+  ];
+  documentosSeleccionados = new Set<string>(['Formulario DM-11']);
+  generandoDm11 = false;
+
+  toggleChipDocumento(chip: string): void {
+    if (this.documentosSeleccionados.has(chip)) this.documentosSeleccionados.delete(chip);
+    else this.documentosSeleccionados.add(chip);
+  }
+
+  aplicarMotivoNormativo(motivo: string): void {
+    this.form.motivo = this.form.motivo ? `${this.form.motivo.trim()}\n${motivo}` : motivo;
+  }
+
+  descargarDm11(interconsultaId: number): void {
+    if (this.generandoDm11) return;
+    this.generandoDm11 = true;
+    this.interconsultaService.descargarHojaDerivacionPdf(interconsultaId).subscribe({
+      next: resp => {
+        this.generandoDm11 = false;
+        const blob = resp.body;
+        if (!blob) {
+          this.toastService.error('No se recibió el PDF del Form. DM-11.');
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank', 'noopener');
+        this.toastService.exito('Form. DM-11 generado correctamente.');
+      },
+      error: err => {
+        this.generandoDm11 = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo generar el PDF DM-11.');
+      }
+    });
+  }
+
   constructor(
     private medicoService: MedicoService,
     private pacienteContexto: PacienteContextoService,
     private interconsultaService: InterconsultaService,
+    private clinicoService: ClinicoService,
+    private consultaExternaSrv: ConsultaExternaService,
     private padron: PadronService,
     private reservaService: ReservaService,
     private authService: AuthService,
-    private toastService: ToastService
+    private toastService: ToastService,
+    private route: ActivatedRoute,
+    private router: Router,
+    private sanitizer: DomSanitizer
   ) {}
+
+  protected aplicarContextoQueryParams(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    if (qp.get('nuevo') === '1' && this.pacienteContexto.pacienteActual) {
+      this.paciente = this.pacienteContexto.pacienteActual;
+      this.vista = 'nuevo';
+    }
+  }
 
   ngOnInit(): void {
     this.paciente = this.pacienteContexto.pacienteActual;

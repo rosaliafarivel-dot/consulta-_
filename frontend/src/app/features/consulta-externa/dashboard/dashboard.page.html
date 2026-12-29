@@ -132,4 +132,54 @@
     </tbody>
   </table>
 </div>
+
+<!-- [DM-11] Derivaciones y Formularios DM-11 visibles directo desde Dashboard (aditivo) -->
+<section class="dm11-panel" style="margin: 24px 16px 32px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+    <div>
+      <h2 style="margin:0;font-size:18px;font-weight:700;">Derivaciones y Form. DM-11</h2>
+      <p style="margin:2px 0 0;font-size:13px;opacity:0.75;">{{ derivacionesDm11.length }} derivación(es) registradas en el establecimiento</p>
+    </div>
+    <ion-button size="small" fill="outline" color="warning" (click)="irADetalleDerivaciones()">
+      <ion-icon name="document-text-outline" slot="start"></ion-icon>
+      Ir a Interconsultas / DM-11
+    </ion-button>
+  </div>
+
+  <div class="sin-resultados" *ngIf="derivacionesDm11.length === 0">
+    <ion-icon name="document-text-outline"></ion-icon>
+    <p>No hay derivaciones DM-11 registradas</p>
+  </div>
+
+  <div class="vista-table" *ngIf="derivacionesDm11.length > 0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>N.° DM-11</th>
+          <th>Fecha</th>
+          <th>Paciente / Asegurado</th>
+          <th>Motivo</th>
+          <th>Estado</th>
+          <th class="th-acciones">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let ic of derivacionesDm11" (click)="irADetalleDerivaciones()">
+          <td><span class="td-principal">DM-11-{{ ic.itc_id }}</span></td>
+          <td><span class="td-secondary">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy' }}</span></td>
+          <td><span class="td-principal">{{ ic.itc_paciente_nombre }}</span></td>
+          <td><span class="td-secondary">{{ ic.itc_motivo }}</span></td>
+          <td><ion-badge color="warning">{{ ic.itc_estado }}</ion-badge></td>
+          <td class="td-acciones">
+            <ion-button size="small" fill="outline" color="warning" [disabled]="generandoDm11"
+              (click)="abrirPdfDm11(ic.itc_id); $event.stopPropagation()">
+              <ion-icon name="print-outline" slot="start"></ion-icon>
+              PDF DM-11
+            </ion-button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
 </ion-content>
