@@ -31,11 +31,43 @@ export class PlanillaAfiliacionComponent implements OnInit {
   soloErrores = false;
   pagina = 1;
   readonly porPagina = 30;
+  padron: FilaAfiliadoExcel[] | null = null;
+  cargandoPadron = false;
+  errorPadron = '';
+  paginaPadron = 1;
 
   constructor(private http: HttpClient) {}
 
   ngOnInit(): void {
     void this.recuperarGuardada();
+    void this.cargarPadron();
+  }
+
+  async cargarPadron(): Promise<void> {
+    if (this.cargandoPadron) return;
+    this.cargandoPadron = true;
+    this.errorPadron = '';
+    try {
+      const ruta = `${environment.apiUrl}/empresas/${this.empresa.mpr_id}/planilla-afiliacion`;
+      const { data } = await firstValueFrom(this.http.get<{ data: FilaAfiliadoExcel[] }>(ruta));
+      this.padron = data;
+      this.paginaPadron = 1;
+    } catch (error) {
+      this.errorPadron = error instanceof HttpErrorResponse
+        ? error.error?.error?.message ?? 'No se pudo cargar el padrón de la empresa.'
+        : 'No se pudo cargar el padrón de la empresa.';
+    } finally {
+      this.cargandoPadron = false;
+    }
+  }
+
+  get totalPaginasPadron(): number {
+    return Math.max(1, Math.ceil((this.padron?.length ?? 0) / this.porPagina));
+  }
+
+  get padronVisible(): FilaAfiliadoExcel[] {
+    const inicio = (this.paginaPadron - 1) * this.porPagina;
+    return this.padron?.slice(inicio, inicio + this.porPagina) ?? [];
   }
 
   async recuperarGuardada(): Promise<void> {

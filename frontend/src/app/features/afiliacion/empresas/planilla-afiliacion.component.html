@@ -74,6 +74,57 @@
     Ver planilla guardada
   </ion-button>
 
+  <section class="padron-empresa" aria-labelledby="titulo-padron-empresa">
+    <div class="acciones-planilla">
+      <h2 id="titulo-padron-empresa" class="seccion-titulo">
+        Afiliados activos del padrón<span *ngIf="padron !== null"> ({{ padron.length }})</span>
+      </h2>
+      <ion-button size="small" fill="clear" [disabled]="cargandoPadron" (click)="cargarPadron()">
+        Actualizar lista
+      </ion-button>
+    </div>
+    <p role="status" *ngIf="cargandoPadron"><ion-spinner name="crescent"></ion-spinner> Cargando afiliados del padrón</p>
+    <p role="alert" *ngIf="errorPadron" class="error-planilla">{{ errorPadron }}</p>
+    <p *ngIf="!cargandoPadron && !errorPadron && padron && !padron.length">
+      La empresa no tiene titulares con afiliación activa en el padrón de esta sede.
+    </p>
+    <ng-container *ngIf="!cargandoPadron && padron?.length">
+      <div class="tabla-planilla">
+        <table aria-label="Titulares con afiliación activa en el padrón de la empresa">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Nombre</th>
+              <th scope="col">Documento</th>
+              <th scope="col">Cargo</th>
+              <th scope="col">Modalidad</th>
+              <th scope="col">Salario</th>
+              <th scope="col">Ingreso</th>
+              <th scope="col">Afiliación</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let fila of padronVisible; let i = index">
+              <td>{{ (paginaPadron - 1) * porPagina + i + 1 }}</td>
+              <td>{{ fila.nombre }}</td>
+              <td>{{ fila.documento }}</td>
+              <td>{{ fila.campos?.[17] || '—' }}</td>
+              <td>{{ fila.campos?.[18] || '—' }}</td>
+              <td>{{ fila.campos?.[19] || '—' }}</td>
+              <td>{{ fila.campos?.[20] || '—' }}</td>
+              <td>{{ fila.campos?.[21] || '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav class="acciones-planilla" *ngIf="totalPaginasPadron > 1" aria-label="Paginación de afiliados del padrón">
+        <ion-button size="small" fill="clear" [disabled]="paginaPadron === 1" (click)="paginaPadron = paginaPadron - 1">Anterior</ion-button>
+        <span>Página {{ paginaPadron }} de {{ totalPaginasPadron }}</span>
+        <ion-button size="small" fill="clear" [disabled]="paginaPadron === totalPaginasPadron" (click)="paginaPadron = paginaPadron + 1">Siguiente</ion-button>
+      </nav>
+    </ng-container>
+  </section>
+
   <section *ngIf="revisadas?.length">
     <h2 class="seccion-titulo">{{ archivo }}</h2>
     <p>{{ revisadas?.length }} filas<span *ngIf="!mostrandoGuardada"> · {{ validas.length }} válidas · {{ conErrores.length }} por corregir</span></p>

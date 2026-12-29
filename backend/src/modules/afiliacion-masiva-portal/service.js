@@ -300,6 +300,29 @@ async function confirmar(portal, payload = {}) {
         );
       }
 
+      // Resolver la sede de afiliación de la empresa para que los trabajadores sean visibles en INTEGRA
+      const afilConSede = await tx.afiliacion.findFirst({
+        where: { empleadorId: empresa.id, sedeId: { not: null } },
+        orderBy: { id: 'desc' },
+        select: { sedeId: true },
+      });
+      let sedeIdEmpresa = afilConSede?.sedeId ?? null;
+      if (!sedeIdEmpresa && empresa.regionalPatronal) {
+        const sedeMatch = await tx.establecimiento.findFirst({
+          where: {
+            estado: 'activo',
+            OR: [
+              { departamento: { equals: empresa.regionalPatronal, mode: 'insensitive' } },
+              { ciudad: { equals: empresa.regionalPatronal, mode: 'insensitive' } },
+              { nombre: { contains: empresa.regionalPatronal, mode: 'insensitive' } },
+            ],
+          },
+          orderBy: { id: 'asc' },
+          select: { id: true },
+        });
+        sedeIdEmpresa = sedeMatch?.id ?? null;
+      }
+
       let totalCreados = 0;
       let totalVinculados = 0;
       let totalYaAfiliados = 0;
@@ -335,6 +358,7 @@ async function confirmar(portal, payload = {}) {
             grupoSanguineo: grupoSangDb,
             correoContacto: f.correoElectronico || null,
             estadoIdentidad: 'PENDIENTE',
+            ...(sedeIdEmpresa ? { establecimientoId: sedeIdEmpresa } : {}),
           };
           dataPersona.matricula = await generarMatriculaUnica(
             dataPersona,
@@ -344,7 +368,7 @@ async function confirmar(portal, payload = {}) {
           persona = await tx.persona.create({ data: dataPersona });
           if (f.zona) {
             await tx.personaZona.create({
-              data: { personaId: persona.id, zona: f.zona },
+              data: { personaId: persona.id, sedeId: sedeIdEmpresa, zona: f.zona },
             });
           }
           totalCreados += 1;
@@ -383,7 +407,7 @@ async function confirmar(portal, payload = {}) {
           if (f.zona && !persona.domicilioZona?.zona) {
             await tx.personaZona.upsert({
               where: { personaId: persona.id },
-              create: { personaId: persona.id, zona: f.zona },
+              create: { personaId: persona.id, sedeId: sedeIdEmpresa, zona: f.zona },
               update: { zona: f.zona },
             });
           }
@@ -433,6 +457,7 @@ async function confirmar(portal, payload = {}) {
               enteGestor: ENTE_GESTOR_DEFECTO,
               condicion: 'TRABAJADOR',
               regional: empresa.regionalPatronal || null,
+              ...(sedeIdEmpresa ? { sedeId: sedeIdEmpresa } : {}),
               fechaInicio: fechaRef,
               fechaIngresoTrabajo: fechaRef,
               estado: 'ACTIVA',
